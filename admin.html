@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Society admin</title>
+<style>
+body{margin:0;font:15px system-ui,sans-serif;background:#eef0fa;color:#191a3a}
+header{background:#343a8f;color:#fff;border-bottom:5px solid #ffb81f;padding:14px;font-size:1.3rem;font-weight:700}
+nav{display:flex;overflow-x:auto;background:#fff}nav button{white-space:nowrap;margin:4px}
+@media(min-width:800px){body{display:grid;grid-template-columns:200px 1fr;align-content:start}header{grid-column:1/-1}nav{flex-direction:column;min-height:90vh}nav button{text-align:left}}
+main{padding:12px;min-width:0}
+button,input,select,textarea{font:inherit;border:1px solid #bbc;border-radius:8px;padding:9px 12px;margin:0 6px 6px 0;background:#fff;color:#191a3a;max-width:100%;box-sizing:border-box}
+button{font-weight:600;cursor:pointer}.y{background:#ffb81f;border-color:#ffb81f}textarea{width:100%}
+.s{display:flex;flex-wrap:wrap;gap:10px}.s div{background:#fff;border-radius:12px;padding:14px;min-width:130px}.s b{display:block;font-size:1.8rem}
+.t{overflow-x:auto;background:#fff;border-radius:10px;margin-bottom:14px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #dde;white-space:nowrap}
+</style></head><body>
+<header>Society admin</header><nav id="nav"></nav><main><p id="msg" role="status"></p><div id="v">Loading…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,url,key,domain,code,me,tab='Dashboard',acts=[],find={},turn=0,shown=[];
+const say=t=>$('#msg').textContent=t;
+async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
+const get=t=>q(db.from(t).select().limit(1000));
+const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
+const inp=(n,p,x='required')=>`<input name="${n}" placeholder="${p}" aria-label="${p}" ${x}>`;
+const sel=(n,a,label)=>`<select name="${n}" aria-label="${label||n}">${a.map(o=>`<option ${find[n]===o?'selected':''}>${o}</option>`).join('')}</select>`;
+const form=(id,body,l)=>`<form id="${id}">${body}<button class="y">${l}</button></form>`;
+const ins=(t,v)=>q(db.from(t).insert(v)),upd=(t,id,v)=>q(db.from(t).update(v).eq('id',id));
+const del=(t,id,l='Delete')=>btn(l,async()=>{if(confirm(l+' this?'))await q(db.from(t).delete().eq('id',id))});
+const table=(cols,rows,act)=>{shown=[cols,...rows.map(r=>cols.map(c=>r[c]))];return `<div class="t"><table><tr>${cols.map(c=>`<th>${c.replace('_',' ')}</th>`).join('')}<th></th></tr>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join('')}<td>${act?act(r):''}</td></tr>`).join('')||`<tr><td colspan="9">Nothing yet</td></tr>`}</table></div>`};
+const download=()=>btn('Download CSV',()=>{const csv=shown.map(r=>r.map(x=>{let s=String(x??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=tab+'.csv';a.click()});
+const person=['flat','name','role','residency','occupancy','mobile'];
+async function addUser(v){const t=supabase.createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'new-user'}});
+const d=await q(t.auth.signUp({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}));
+await q(t.from('profiles').insert({id:d.user.id,join_code:code,name:v.name,flat:v.flat.trim().toUpperCase(),mobile:v.mobile||null,role:'resident'}));await upd('profiles',d.user.id,{approved:true,residency:v.residency||null})}
+const views={
+async Dashboard(){const[p,b,c,v]=await Promise.all(['profiles','bills','complaints','visitors'].map(get));const sum=a=>'₹'+a.reduce((t,x)=>t+ +x.amount,0);
+return '<div class="s">'+[['Residents',p.filter(x=>x.approved&&x.role==='resident').length],['Pending approvals',p.filter(x=>!x.approved&&!x.rejected).length],['Visitors inside',v.filter(x=>x.status==='Inside').length],['Open complaints',c.filter(x=>x.status!=='Resolved').length],['Collected',sum(b.filter(x=>x.paid))],['Dues pending',sum(b.filter(x=>!x.paid))]].map(([l,n])=>`<div>${l}<b>${n}</b></div>`).join('')+'</div>'},
+async Residents(){const f=find,has=(a,b)=>String(a??'').toLowerCase().includes((b||'').toLowerCase());
+const rows=(await get('profiles')).filter(x=>x.approved&&has(x.flat,f.flat)&&has(x.name,f.name)&&has(x.mobile,f.mobile)&&(!f.role||f.role==='All roles'||x.role===f.role)).sort((a,b)=>a.flat.localeCompare(b.flat,undefined,{numeric:true}));
+return form('find',inp('flat','Building or flat',`value="${esc(f.flat)}"`)+inp('name','Name',`value="${esc(f.name)}"`)+inp('mobile','Mobile',`value="${esc(f.mobile)}"`)+sel('role',['All roles','resident','security','admin'],'Role'),'Search')+btn('Reset',()=>{find={}})+table(person,rows,r=>r.id===me.id?'':del('profiles',r.id,'Remove'))+download()},
+async 'Add resident'(){const res=['Flat owner','Renting with family','Renting with flatmates'];return '<h3>One resident</h3>'+form('add',inp('name','Name')+inp('flat','Flat, e.g. A-101')+inp('mobile','Mobile','')+sel('residency',res)+inp('username','Username','required pattern="[A-Za-z0-9._\\-]+"')+inp('password','Temporary password','required minlength="8"'),'Add resident')+'<h3>Many residents</h3><p>One per line: name, flat, mobile, username, password</p>'+form('bulk','<textarea name="rows" rows="6" required></textarea>','Upload list')},
+async Approvals(){const p=(await get('profiles')).filter(x=>!x.approved);return '<h3>New requests</h3>'+table(person,p.filter(x=>!x.rejected),r=>btn('Approve',()=>upd('profiles',r.id,{approved:true}),'y')+btn('Reject',()=>upd('profiles',r.id,{rejected:true})))+'<h3>Rejected</h3>'+table(person,p.filter(x=>x.rejected),r=>btn('Restore',()=>upd('profiles',r.id,{rejected:false}))+del('profiles',r.id))},
+async 'Move in/out'(){return form('moves',inp('flat','Flat')+inp('name','Name')+sel('kind',['Move in','Move out'])+inp('date','Date','required type="date"'),'Record')+table(['date','flat','name','kind'],(await get('moves')).sort((a,b)=>b.date.localeCompare(a.date)),r=>del('moves',r.id))+download()},
+async 'Gate report'(){const d=find.day;const rows=(await get('visitors')).filter(x=>!d||(x.in_at||x.created_at||'').startsWith(d)).sort((a,b)=>b.id-a.id).map(x=>({...x,in_time:x.in_at&&new Date(x.in_at).toLocaleString('en-IN'),out_time:x.out_at&&new Date(x.out_at).toLocaleString('en-IN')}));
+return form('find',inp('day','Date',`type="date" value="${esc(d)}"`),'Filter')+table(['name','flat','type','status','in_time','out_time'],rows)+download()},
+async Billing(){return form('bills',inp('flat','Flat')+inp('month','Month','required type="month"')+inp('amount','Amount ₹','required type="number" min="1"'),'Add bill')+table(['flat','month','amount','paid'],(await get('bills')).sort((a,b)=>b.id-a.id),r=>(r.paid?'':btn('Mark paid',()=>upd('bills',r.id,{paid:true})))+del('bills',r.id))+download()},
+async Complaints(){return table(['flat','text','status'],(await get('complaints')).sort((a,b)=>b.id-a.id),r=>r.status==='Resolved'?'':btn('Resolve',()=>upd('complaints',r.id,{status:'Resolved'})))},
+async Notices(){return form('notices',inp('text','Notice'),'Post')+table(['text'],await get('notices'),r=>del('notices',r.id))},
+async 'Staff & parking'(){const[s,p]=await Promise.all(['staff','parking'].map(get));return form('staff',inp('name','Staff name')+inp('job','Job'),'Add staff')+table(['name','job','present_on'],s,r=>del('staff',r.id))+form('parking',inp('slot','Slot')+inp('flat','Flat')+inp('vehicle','Vehicle number'),'Assign parking')+table(['slot','flat','vehicle'],p,r=>del('parking',r.id))},
+async Bookings(){return table(['date','place','flat'],await get('bookings'),r=>del('bookings',r.id,'Cancel'))},
+async Contacts(){return form('contacts',sel('kind',['Resident','Guard','Emergency'])+inp('flat','Flat','')+inp('name','Name')+inp('phone','Phone'),'Add contact')+table(['kind','flat','name','phone'],await get('contacts'),r=>del('contacts',r.id))}};
+async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=Object.keys(views).map(n=>btn(n,()=>{tab=n;find={};say('')},n===tab?'y':'')).join('');const h=await views[tab]();if(t===turn)$('#v').innerHTML=h}
+async function run(f){try{await f();if(me)await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
+document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
+if(id==='login'){db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(({error})=>error?say('Wrong username or password'):location.reload());return}
+run(async()=>{say('');if(id==='find'){find=v;return}
+if(id==='add'){await addUser(v);say('Resident added')}
+else if(id==='bulk'){let ok=0;const bad=[];for(const line of v.rows.split('\n').filter(x=>x.trim())){const[name,flat,mobile,username,password]=line.split(',').map(x=>x.trim());try{if(!password)throw 0;await addUser({name,flat,mobile,username,password});ok++}catch(x){bad.push(name)}}say(ok+' added'+(bad.length?'. Failed: '+bad.join(', '):''))}
+else{if(v.flat)v.flat=v.flat.trim().toUpperCase();await ins(id,v);say('Saved')}})});
+(async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);[,url,key]=m;domain=s.match(/const DOMAIN='([^']+)'/)[1];db=supabase.createClient(url,key);
+const{data:{session}}=await db.auth.getSession();const p=session&&await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());
+if(p?.approved&&p.role==='admin'){const[s]=await q(db.from('societies').select());
+if(!s)$('#v').innerHTML='<p>This society is switched off.</p>';else{me=p;code=s.code;$('header').textContent=s.name+' · code '+s.code;await draw()}}
+else if(session){$('#v').innerHTML='<p>This account is not an admin.</p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()})}
+else $('#v').innerHTML='<h3>Admin login</h3>'+form('login',inp('username','Username')+inp('password','Password','required type="password"'),'Log in')})().catch(()=>say('Could not start. Check index.html is in the same folder.'));
+</script></body></html>

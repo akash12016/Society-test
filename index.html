@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Society test</title>
+<style>body{font:16px system-ui,sans-serif;max-width:520px;margin:auto;padding:14px}h1{background:#343a8f;color:#fff;padding:16px;border-radius:14px;border-bottom:6px solid #ffb81f}
+a,input,select,button{display:block;box-sizing:border-box;width:100%;font:inherit;padding:11px;margin-bottom:8px;border:1px solid #99a;border-radius:9px}button{background:#ffb81f;font-weight:700}</style></head><body>
+<h1>Society test</h1><a href="superadmin.html">Super admin</a><a href="admin.html">Society admin</a><a href="security.html">Watchman</a><a href="resident.html">Resident</a>
+<h3>New society admin or watchman</h3><p>Residents register on the Resident page.</p>
+<form id="f"><input name="code" placeholder="Society code" required><input name="name" placeholder="Your name" required><select name="role"><option value="admin">Society admin</option><option value="security">Watchman</option></select><input name="username" placeholder="Username (not email)" pattern="[A-Za-z0-9._\-]+" autocapitalize="none" required><input name="password" type="password" placeholder="Password (8 or more)" minlength="8" required><button>Send request</button></form><p id="msg" role="status"></p>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db=supabase.createClient('https://nwtynyeagrjctghbvety.supabase.co','sb_publishable_rG9nuxXfQ9gsqAJhNcXmyg_W-ZTCZ_I');
+const DOMAIN='akash12016.github.io';
+document.querySelector('#f').addEventListener('submit',async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),msg=document.querySelector('#msg'),email=v.username.toLowerCase()+'@'+DOMAIN;
+let r=await db.auth.signUp({email,password:v.password});
+if(r.error)r=await db.auth.signInWithPassword({email,password:v.password});
+if(r.error){msg.textContent=r.error.message;return}
+const{error}=await db.from('profiles').insert({id:r.data.user.id,join_code:v.code,name:v.name,flat:v.role==='admin'?'OFFICE':'GATE',role:v.role});
+msg.textContent=error?error.message:'Request sent. Wait for approval.';await db.auth.signOut()});
+</script></body></html>

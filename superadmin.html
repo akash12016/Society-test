@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Super admin</title>
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#eef0fa;color:#191a3a}main{max-width:600px;margin:auto;padding:12px}
+h1{background:#343a8f;color:#fff;border-radius:16px;border-bottom:6px solid #ffb81f;padding:16px;font-size:1.4rem}
+.c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}
+input,button{box-sizing:border-box;font:inherit;padding:11px;border-radius:9px;border:1px solid #99a;background:#fff;margin:0 6px 8px 0}
+input{width:100%}button{font-weight:700}.y{background:#ffb81f;border-color:#ffb81f}
+</style></head><body><main><h1>Super admin</h1><p id="msg" role="status"></p><div id="v">Loading…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,domain,rows=[];
+const say=t=>$('#msg').textContent=t;
+async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
+const inp=(n,p,x='')=>`<input name="${n}" placeholder="${p}" aria-label="${p}" required ${x}>`;
+const out='<button data-a="out">Sign out</button>';
+async function draw(){
+const{data:{session}}=await db.auth.getSession();
+if(!session){$('#v').innerHTML='<form id="login" class="c">'+inp('username','Username','autocapitalize="none"')+inp('password','Password','type="password"')+'<button class="y">Log in</button></form>';return}
+if(!await q(db.rpc('is_super'))){$('#v').innerHTML='<p>This account is not a super admin.</p>'+out;return}
+rows=await q(db.from('societies').select().order('id',{ascending:false}));
+const on=rows.filter(s=>s.active);
+const adm=await q(db.from('profiles').select().eq('role','admin'));
+const admins='<h3>Society admins</h3>'+(adm.map(p=>`<div class="c"><b>${esc(p.name)}</b> · ${esc(rows.find(s=>s.id===p.society_id)?.name)} · ${p.approved?'Approved':'Waiting'}<br>${p.approved?'':`<button data-a="ok" data-i="${p.id}">Approve</button>`}<button data-a="rm" data-i="${p.id}">Remove</button></div>`).join('')||'<p>No requests yet</p>');
+$('#v').innerHTML=`<p><b>${rows.length}</b> societies · <b>${on.length}</b> active · ₹${on.reduce((t,s)=>t+ +s.monthly_fee,0)} per month</p><form id="add" class="c">`
++inp('name','Society name')+inp('city','City')+inp('admin_name','Society admin name')+inp('admin_mobile','Admin mobile (10 digits)','pattern="[0-9]{10}" inputmode="numeric"')+inp('flats','Number of flats','type="number" min="1"')+inp('monthly_fee','Monthly fee ₹','type="number" min="0"')+'<button class="y">Add society</button></form>'
++rows.map(s=>`<div class="c"><b>${esc(s.name)}</b> (${s.active?'Active':'Off'})<br>${esc(s.city)} · ${s.flats} flats · ₹${s.monthly_fee}/month<br>Admin: ${esc(s.admin_name)}, ${esc(s.admin_mobile)}<br>Code: ${esc(s.code)}<br><button data-a="toggle" data-i="${s.id}">${s.active?'Switch off':'Switch on'}</button><button data-a="del" data-i="${s.id}">Remove</button></div>`).join('')+admins+out}
+async function run(f){say('');try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
+document.addEventListener('submit',e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
+run(async()=>{if(e.target.id==='login')await q(db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}));else{await q(db.from('societies').insert(v));say('Society added')}})});
+document.addEventListener('click',e=>{const{a,i}=e.target.dataset;if(!a)return;
+run(async()=>{if(a==='out')await db.auth.signOut();else if(a==='ok')await q(db.from('profiles').update({approved:true}).eq('id',i));else if(a==='rm'){if(confirm('Remove this admin?'))await q(db.from('profiles').delete().eq('id',i))}else if(a==='toggle'){const s=rows.find(s=>s.id==i);await q(db.from('societies').update({active:!s.active}).eq('id',i))}else if(confirm('Remove this society?'))await q(db.from('societies').delete().eq('id',i))})});
+(async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);domain=s.match(/const DOMAIN='([^']+)'/)[1];db=supabase.createClient(m[1],m[2]);await draw()})().catch(()=>say('Could not start. Run superadmin.sql, and keep index.html in the same folder.'));
+</script></body></html>

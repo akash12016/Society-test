@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gate desk</title>
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#eef0fa;color:#191a3a}
+header{position:sticky;top:0;background:#343a8f;border-bottom:5px solid #ffb81f;display:flex;overflow-x:auto}
+header button{background:none;color:#fff;margin:0;border-radius:0;white-space:nowrap}header .on{background:#ffb81f;color:#221900}
+main{max-width:600px;margin:auto;padding:12px}
+button,input,select,a.b{font:inherit;font-weight:600;border:0;border-radius:10px;padding:11px 14px;margin:0 6px 6px 0;background:#dfe1f5;color:#191a3a;text-decoration:none;display:inline-block}
+input,select{background:#fff;border:1px solid #bbc;font-weight:400}
+.c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}.c small{display:block;margin-bottom:6px;color:#555}
+.g{background:#17803d;color:#fff}.r{background:#c62828;color:#fff}
+.k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px;margin:auto}.k button{margin:0;font-size:1.5rem}
+#code{text-align:center;font-size:2rem;letter-spacing:8px;min-height:44px}
+</style></head><body>
+<header id="nav"></header><main><p id="msg" role="status"></p><div id="v">Loading…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const TYPES=['Guest','Delivery','Cab','Gas delivery','Grocery','Carpenter','Beautician','Repair','Pest control','Interior designer','Other'];
+const TABS=['Code','New entry','Visitors','Regulars','Parcels','History','Contacts','More'];
+let db,me,domain,tab='Code',code='',acts=[],find='';
+const say=t=>$('#msg').textContent=t;
+async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
+const get=t=>q(db.from(t).select().order('id',{ascending:false}).limit(200));
+const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
+const card=(t,s,b='')=>`<div class="c"><b>${esc(t)}</b><small>${esc(s)}</small>${b}</div>`;
+const list=(a,f)=>a.length?a.map(f).join(''):'<p>Nothing here</p>';
+const inp=(n,p,req='required',t='text')=>`<input name="${n}" type="${t}" placeholder="${p}" ${req}>`;
+const sel=(n,a)=>`<select name="${n}">${a.map(x=>`<option>${x}</option>`).join('')}</select>`;
+const form=(id,body,l)=>`<form id="${id}" class="c">${body}<button class="g">${l}</button></form>`;
+const ins=(t,v)=>q(db.from(t).insert(v)),upd=(t,id,v)=>q(db.from(t).update(v).eq('id',id));
+const ago=d=>{if(!d)return '';const m=Math.floor((Date.now()-new Date(d))/6e4);return m<60?m+' min':Math.floor(m/60)+' hr '+m%60+' min'};
+const when=d=>d?new Date(d).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'}):'-';
+const tel=p=>p?`<a class="b g" href="tel:${esc(String(p).replace(/[^0-9+]/g,''))}">Call</a>`:'';
+const info=v=>[v.type,v.company,'Flat '+v.flat,v.vehicle&&'Vehicle '+v.vehicle].filter(Boolean).join(' · ');
+const views={
+async Code(){return `<div id="code">${code||'------'}</div><div class="k">${[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k=>btn(k,async()=>{say('');if(k==='⌫')code=code.slice(0,-1);else if(k==='OK'){const d=await q(db.from('visitors').update({status:'Inside'}).eq('code',code).eq('status','Expected').select());say(d.length?'ALLOW: '+d[0].name+', flat '+d[0].flat:'Code not found');code=''}else if(code.length<6)code+=k},k==='OK'?'g':'')).join('')}</div>`},
+async 'New entry'(){return form('new',sel('type',TYPES)+inp('name','Visitor name')+inp('flat','Flat, e.g. A-101')+inp('mobile','Mobile (10 digits)','pattern="[0-9]{10}"','tel')+inp('company','Company (optional)','')+inp('vehicle','Vehicle last 4 digits','pattern="[0-9]{4}"'),'Ask resident')},
+async Visitors(){const[a,s]=await Promise.all([get('visitors'),get('sos')]);const inside=a.filter(v=>v.status==='Inside'),wait=a.filter(v=>['Waiting','Approved','Denied'].includes(v.status));
+return s.map(x=>card('SOS: flat '+x.flat,when(x.created_at),btn('Attended',()=>q(db.from('sos').delete().eq('id',x.id)),'r'))).join('')+`<h3>Inside (${inside.length})</h3>`+list(inside,v=>card(v.name,info(v)+(v.in_at?' · '+ago(v.in_at):''),tel(v.mobile)+btn('OUT',()=>upd('visitors',v.id,{status:'Left'}),'r')))
++`<h3>Waiting (${wait.length})</h3>`+list(wait,v=>card(v.name,info(v)+' · '+v.status,v.status==='Approved'?btn('IN',()=>upd('visitors',v.id,{status:'Inside'}),'g'):tel(v.mobile)))},
+async Regulars(){const a=await get('frequent');return list(a,f=>card(f.name,f.type+(f.inside?' · inside '+ago(f.changed_at):''),tel(f.mobile)+btn(f.inside?'OUT':'IN',()=>upd('frequent',f.id,{inside:!f.inside,changed_at:new Date().toISOString()}),f.inside?'r':'g')))+form('frequent',inp('name','Name')+sel('type',['Maid','Cook','Driver','Laundry','Milk','Newspaper','Gas','Other'])+inp('mobile','Mobile','','tel'),'Add regular')},
+async Parcels(){const a=await get('parcels');return form('parcels',inp('flat','Flat')+inp('company','Courier / company'),'Keep parcel')+list(a,p=>card('Flat '+p.flat,p.company+' · '+p.status+' · '+when(p.created_at),p.status==='At gate'?btn('Collected',()=>upd('parcels',p.id,{status:'Collected'}),'g'):''))},
+async History(){const a=(await get('visitors')).filter(v=>['Inside','Left'].includes(v.status)&&(v.flat+' '+v.name).toLowerCase().includes(find));return form('find',inp('find','Flat or name',''),'Search')+list(a,v=>card(v.name,info(v)+' · In '+when(v.in_at)+' · Out '+when(v.out_at)))},
+async Contacts(){const a=await get('contacts');return ['Resident','Guard','Emergency'].map(k=>`<h3>${k}</h3>`+list(a.filter(c=>c.kind===k),c=>card((c.flat?c.flat+' · ':'')+c.name,c.phone,tel(c.phone)))).join('')+(me.role==='admin'?form('contacts',sel('kind',['Resident','Guard','Emergency'])+inp('flat','Flat (residents)','')+inp('name','Name')+inp('phone','Phone','required','tel'),'Add contact'):'')},
+async More(){const[i,n]=await Promise.all([get('incidents'),get('notices')]);return '<h3>Report incident</h3>'+form('incidents',inp('text','What happened?'),'Report')+list(i,x=>card(x.text,when(x.created_at)))+'<h3>Notices</h3>'+list(n,x=>card(x.text,when(x.created_at)))+btn('Sign out',async()=>{await db.auth.signOut();location.reload()})}};
+let turn=0;
+async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=TABS.map(n=>btn(n,()=>{tab=n;say('')},n===tab?'on':'')).join('');const h=await views[tab]();if(t===turn)$('#v').innerHTML=h}
+async function run(f){try{await f();if(me?.approved)await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
+document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
+if(id==='login'){db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(({error})=>error?say('Wrong username or password'):location.reload());return}
+if(v.flat)v.flat=v.flat.trim().toUpperCase();
+run(async()=>{if(id==='find'){find=v.find.toLowerCase();return}if(id==='new'){await ins('visitors',{...v,status:'Waiting'});tab='Visitors'}else await ins(id,v);say('Saved')})});
+setInterval(()=>{if(me&&tab==='Visitors'&&!document.hidden)run(()=>{})},20000);
+(async()=>{const src=await(await fetch('index.html',{cache:'no-store'})).text(),m=src.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);
+const{data:{session}}=await db.auth.getSession();if(session)me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());
+if(!me?.approved||!['security','admin'].includes(me.role)){domain=src.match(/const DOMAIN='([^']+)'/)[1];
+if(session){$('#v').innerHTML='<p>This account is not an approved guard or admin.</p>';$('#v').insertAdjacentHTML('beforeend',btn('Sign out',async()=>{await db.auth.signOut();location.reload()}))}
+else $('#v').innerHTML='<h2>Security login</h2>'+form('login',inp('username','Guard username')+inp('password','Password','required','password'),'Log in');return}
+if(!(await q(db.from('societies').select('name'))).length){$('#v').innerHTML='<p>This society is switched off.</p>';me=null;return}
+run(()=>{})})().catch(()=>say('Could not start. Check index.html is in the same folder.'));
+</script></body></html>

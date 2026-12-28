@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My home</title>
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#eef0fa;color:#191a3a;padding-bottom:80px}
+header{background:#343a8f;color:#fff;border-bottom:5px solid #ffb81f;padding:16px;font-size:1.4rem;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;border-top:1px solid #ccd}
+nav button{background:none;margin:0;padding:16px 4px;font-size:.85rem}nav .on{color:#343a8f;border-top:4px solid #ffb81f}
+main{max-width:600px;margin:auto;padding:12px}
+button,input,select,a.b{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 14px;margin:0 6px 8px 0;background:#dfe1f5;color:#191a3a;text-decoration:none;display:inline-block}
+input,select{background:#fff;border:1px solid #bbc;font-weight:400;box-sizing:border-box;width:100%}
+.c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}.c small{display:block;margin-bottom:6px;color:#555}
+.g{background:#ffb81f;color:#221900}.w{background:#ffe3c2}
+</style></head><body>
+<header id="top">My home</header><main><p id="msg" role="status"></p><div id="v">Loading…</div></main><nav id="nav"></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,domain,uid,me,tab='Home',acts=[],seen=0,turn=0,dirty=false;
+const say=t=>$('#msg').textContent=t;
+async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
+const get=t=>q(db.from(t).select().order('id',{ascending:false}).limit(100));
+const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
+const card=(t,s,b='',c='')=>`<div class="c ${c}"><b>${esc(t)}</b><small>${esc(s)}</small>${b}</div>`;
+const list=(h,a,f)=>`<h3>${h}</h3>`+(a.length?a.map(f).join(''):'<p>Nothing yet</p>');
+const inp=(n,p,x='required')=>`<input name="${n}" placeholder="${p}" aria-label="${p}" ${x}>`;
+const sel=(n,l,a)=>`<label>${l}<select name="${n}">${a.map(o=>`<option>${o}</option>`).join('')}</select></label>`;
+const form=(id,body,l)=>`<form id="${id}" class="c">${body}<button class="g">${l}</button></form>`;
+const when=d=>d?new Date(d).toLocaleDateString('en-IN'):'';
+const ins=(t,v)=>q(db.from(t).insert(v)),upd=(t,id,v)=>q(db.from(t).update(v).eq('id',id));
+const user=inp('username','Username (no spaces, not email)','required pattern="[A-Za-z0-9._\\-]+" autocapitalize="none"')+inp('password','Password (8 or more)','required type="password" minlength="8"');
+const out=()=>btn('Sign out',async()=>{await db.auth.signOut();location.reload()});
+const views={
+async Home(){const[v,p,n]=await Promise.all([get('visitors'),get('parcels'),get('notices')]);const w=v.filter(x=>x.status==='Waiting');
+if(w.length>seen)navigator.vibrate?.(400);seen=w.length;
+return w.map(x=>card(x.name+' is at the gate',x.type||'Visitor',btn('Approve',()=>upd('visitors',x.id,{status:'Approved'}),'g')+btn('Deny',()=>upd('visitors',x.id,{status:'Denied'})),'w')).join('')
++btn('Send SOS to security',async()=>{await ins('sos',{flat:me.flat});say('SOS sent')})
++list('Parcels at gate',p.filter(x=>x.status==='At gate'),x=>card(x.company,when(x.created_at)))+list('Notices',n,x=>card(x.text,when(x.created_at)))},
+async Visitors(){const v=await get('visitors');return '<h3>Invite a visitor</h3>'+form('invite',sel('type','Type',['Guest','Delivery','Cab','Daily help'])+inp('name','Visitor name'),'Create gate pass')+list('My visitors',v,x=>card(x.name,[x.type,x.status,x.status==='Expected'&&'Gate code '+x.code].filter(Boolean).join(' · ')))},
+async Dues(){const b=await get('bills');return list('My maintenance',b,x=>card('₹'+x.amount+' · '+x.month,x.paid?'Paid':'Pending'))},
+async Community(){const p=await get('posts');return form('posts',sel('kind','Post type',['Chat','For sale','Wanted'])+inp('text','Message'),'Post')+list('Board',p,x=>card(x.text,x.kind+' · Flat '+x.flat,x.flat===me.flat?btn('Delete',()=>q(db.from('posts').delete().eq('id',x.id))):''))},
+async Services(){const[c,b,h,k]=await Promise.all(['complaints','bookings','parking','contacts'].map(get));return '<h3>Complaint</h3>'+form('complaints',inp('text','What is the problem?'),'Raise')+list('My complaints',c,x=>card(x.text,x.status))
++'<h3>Book an amenity</h3>'+form('bookings',sel('place','Place',['Clubhouse','Guest room','Tennis court'])+inp('date','Date','required type="date"'),'Book')+list('My bookings',b,x=>card(x.place,x.date,btn('Cancel',()=>q(db.from('bookings').delete().eq('id',x.id)))))
++list('My parking',h,x=>card(x.vehicle,'Slot '+x.slot))+list('Guards and emergency',k,x=>card(x.name,x.kind+' · '+x.phone,`<a class="b g" href="tel:${esc(x.phone.replace(/[^0-9+]/g,''))}">Call</a>`))},
+async Profile(){return card(me.name,'Flat '+me.flat+' · '+(me.residency||'Resident')+(me.occupancy?' · '+me.occupancy:''),out())}};
+async function draw(){const t=++turn;acts=[];let h;$('#nav').innerHTML='';
+const{data:{session}}=await db.auth.getSession();uid=session?.user.id;
+me=uid?await q(db.from('profiles').select().eq('id',uid).maybeSingle()):null;
+if(!uid)h='<h3>Log in</h3>'+form('login',user,'Log in')+'<h3>New resident</h3>'+form('signup',user,'Create account');
+else if(!me)h='<h3>Add your home</h3>'+form('home',inp('code','Society code')+inp('name','Your name')+sel('wing','Building',['A','B','C','D','No wing'])+inp('number','Flat number, e.g. 001')+sel('residency','You are',['Flat owner','Renting with family','Renting with flatmates'])+sel('occupancy','Occupancy',['Currently residing','Flat is let out','Flat is empty']),'Add flat')+out();
+else if(me.role!=='resident')h=card('This is the resident page','You are logged in as '+me.role,'<a class="b g" href="index.html">Open main app</a>'+out());
+else if(!me.approved)h=card('Approval pending','Flat '+me.flat,'<p>✅ Request sent to your society admin</p><p>⏳ Waiting for verification</p>','w')+btn('Check again',()=>{})+out();
+else if(!(await q(db.from('societies').select('name'))).length)h=card('Society switched off','Contact your society office')+out();
+else{$('#top').textContent='Flat '+me.flat;$('#nav').innerHTML=Object.keys(views).map(n=>btn(n,()=>{tab=n;say('')},n===tab?'on':'')).join('');h=await views[tab]()}
+if(t===turn){$('#v').innerHTML=h;dirty=false}}
+async function run(f){try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
+document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
+document.addEventListener('input',()=>dirty=true);
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
+run(async()=>{say('');
+if(id==='login'||id==='signup'){const c={email:v.username.toLowerCase()+'@'+domain,password:v.password};await q(id==='login'?db.auth.signInWithPassword(c):db.auth.signUp(c))}
+else if(id==='home'){const n=v.number.trim().toUpperCase();await ins('profiles',{id:uid,join_code:v.code,name:v.name,flat:v.wing==='No wing'?n:v.wing+'-'+n,role:'resident',residency:v.residency,occupancy:v.occupancy})}
+else if(id==='invite'){await ins('visitors',{...v,flat:me.flat,status:'Expected'});say('Gate pass created. Share the code below.')}
+else{await ins(id,{...v,flat:me.flat});say('Saved')}})});
+setInterval(()=>{if(me?.approved&&tab==='Home'&&!dirty&&!document.hidden)run(()=>{})},20000);
+(async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);domain=s.match(/const DOMAIN='([^']+)'/)[1];db=supabase.createClient(m[1],m[2]);await draw()})().catch(()=>say('Could not start. Check index.html is in the same folder.'));
+</script></body></html>
