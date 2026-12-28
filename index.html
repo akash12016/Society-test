@@ -9,10 +9,10 @@ a,input,select,button{display:block;box-sizing:border-box;width:100%;font:inheri
 <script>
 const db=supabase.createClient('https://nwtynyeagrjctghbvety.supabase.co','sb_publishable_rG9nuxXfQ9gsqAJhNcXmyg_W-ZTCZ_I');
 const DOMAIN='akash12016.github.io';
-document.querySelector('#f').addEventListener('submit',async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),msg=document.querySelector('#msg'),email=v.username.toLowerCase()+'@'+DOMAIN;
+document.querySelector('#f').addEventListener('submit',async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),msg=document.querySelector('#msg'),email=v.code.trim().toLowerCase()+'.'+v.username.toLowerCase()+'@'+DOMAIN;
 let r=await db.auth.signUp({email,password:v.password});
 if(r.error)r=await db.auth.signInWithPassword({email,password:v.password});
 if(r.error){msg.textContent=r.error.message;return}
 const{error}=await db.from('profiles').insert({id:r.data.user.id,join_code:v.code,mobile:v.mobile,name:v.name,flat:v.role==='admin'?'OFFICE':'GATE',role:v.role});
-msg.textContent=error?error.message:'Request sent. Wait for approval.';await db.auth.signOut()});
+msg.textContent=error?(error.code==='23505'?'This username is already registered in this society. Log in instead.':error.message):'Request sent. Wait for approval.';await db.auth.signOut()});
 </script></body></html>

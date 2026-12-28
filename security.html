@@ -49,7 +49,7 @@ async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=TABS.map(n=>btn
 async function run(f){try{await f();if(me?.approved)await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
-if(id==='login'){db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(({error})=>error?say('Wrong username or password'):location.reload());return}
+if(id==='login'){db.auth.signInWithPassword({email:v.code.trim().toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(r=>r.error?db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}):r).then(({error})=>error?say('Wrong username or password'):location.reload());return}
 if(v.flat)v.flat=v.flat.trim().toUpperCase();
 run(async()=>{if(id==='find'){find=v.find.toLowerCase();return}if(id==='new'){await ins('visitors',{...v,status:'Waiting'});tab='Visitors'}else await ins(id,v);say('Saved')})});
 setInterval(()=>{if(me&&tab==='Visitors'&&!document.hidden)run(()=>{})},20000);
@@ -57,7 +57,7 @@ setInterval(()=>{if(me&&tab==='Visitors'&&!document.hidden)run(()=>{})},20000);
 const{data:{session}}=await db.auth.getSession();if(session)me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());
 if(!me?.approved||!['security','admin'].includes(me.role)){domain=src.match(/const DOMAIN='([^']+)'/)[1];
 if(session){$('#v').innerHTML='<p>This account is not an approved guard or admin.</p>';$('#v').insertAdjacentHTML('beforeend',btn('Sign out',async()=>{await db.auth.signOut();location.reload()}))}
-else $('#v').innerHTML='<h2>Security login</h2>'+form('login',inp('username','Guard username')+inp('password','Password','required','password'),'Log in');return}
+else $('#v').innerHTML='<h2>Security login</h2>'+form('login',inp('code','Society code')+inp('username','Guard username')+inp('password','Password','required','password'),'Log in');return}
 if(!(await q(db.from('societies').select('name'))).length){$('#v').innerHTML='<p>This society is switched off.</p>';me=null;return}
 run(()=>{})})().catch(()=>say('Could not start. Check index.html is in the same folder.'));
 </script></body></html>

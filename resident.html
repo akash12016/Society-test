@@ -27,7 +27,7 @@ const sel=(n,l,a)=>`<label>${l}<select name="${n}">${a.map(o=>`<option>${o}</opt
 const form=(id,body,l)=>`<form id="${id}" class="c">${body}<button class="g">${l}</button></form>`;
 const when=d=>d?new Date(d).toLocaleDateString('en-IN'):'';
 const ins=(t,v)=>q(db.from(t).insert(v)),upd=(t,id,v)=>q(db.from(t).update(v).eq('id',id));
-const user=inp('username','Username (no spaces, not email)','required pattern="[A-Za-z0-9._\\-]+" autocapitalize="none"')+inp('password','Password (8 or more)','required type="password" minlength="8"');
+const user=inp('code','Society code')+inp('username','Username (no spaces, not email)','required pattern="[A-Za-z0-9._\\-]+" autocapitalize="none"')+inp('password','Password (8 or more)','required type="password" minlength="8"');
 const out=()=>btn('Sign out',async()=>{await db.auth.signOut();location.reload()});
 const views={
 async Home(){const[v,p,n]=await Promise.all([get('visitors'),get('parcels'),get('notices')]);const w=v.filter(x=>x.status==='Waiting');
@@ -46,7 +46,7 @@ async function draw(){const t=++turn;acts=[];let h;$('#nav').innerHTML='';
 const{data:{session}}=await db.auth.getSession();uid=session?.user.id;
 me=uid?await q(db.from('profiles').select().eq('id',uid).maybeSingle()):null;
 if(!uid)h='<h3>Log in</h3>'+form('login',user,'Log in')+'<h3>New resident</h3>'+form('signup',user,'Create account');
-else if(!me)h='<h3>Add your home</h3>'+form('home',inp('code','Society code')+inp('name','Your name')+inp('mobile','Mobile number (10 digits)','required pattern="[0-9]{10}" inputmode="numeric" maxlength="10"')+sel('wing','Building',['A','B','C','D','No wing'])+inp('number','Flat number, e.g. 001')+sel('residency','You are',['Flat owner','Renting with family','Renting with flatmates'])+sel('occupancy','Occupancy',['Currently residing','Flat is let out','Flat is empty']),'Add flat')+out();
+else if(!me)h='<h3>Add your home</h3>'+form('home',inp('name','Your name')+inp('mobile','Mobile number (10 digits)','required pattern="[0-9]{10}" inputmode="numeric" maxlength="10"')+sel('wing','Building',['A','B','C','D','No wing'])+inp('number','Flat number, e.g. 001')+sel('residency','You are',['Flat owner','Renting with family','Renting with flatmates'])+sel('occupancy','Occupancy',['Currently residing','Flat is let out','Flat is empty']),'Add flat')+out();
 else if(me.role!=='resident')h=card('This is the resident page','You are logged in as '+me.role,'<a class="b g" href="index.html">Open main app</a>'+out());
 else if(!me.approved)h=card('Approval pending','Flat '+me.flat,'<p>✅ Request sent to your society admin</p><p>⏳ Waiting for verification</p>','w')+btn('Check again',()=>{})+out();
 else if(!(await q(db.from('societies').select('name'))).length)h=card('Society switched off','Contact your society office')+out();
@@ -57,8 +57,8 @@ document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefine
 document.addEventListener('input',()=>dirty=true);
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
 run(async()=>{say('');
-if(id==='login'||id==='signup'){const c={email:v.username.toLowerCase()+'@'+domain,password:v.password};await q(id==='login'?db.auth.signInWithPassword(c):db.auth.signUp(c))}
-else if(id==='home'){const n=v.number.trim().toUpperCase();await ins('profiles',{id:uid,join_code:v.code,mobile:v.mobile,name:v.name,flat:v.wing==='No wing'?n:v.wing+'-'+n,role:'resident',residency:v.residency,occupancy:v.occupancy})}
+if(id==='login'||id==='signup'){if(id==='login')await q(db.auth.signInWithPassword({email:v.code.trim().toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(r=>r.error?db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}):r));else await q(db.auth.signUp({email:v.code.trim().toLowerCase()+'.'+v.username.toLowerCase()+'@'+domain,password:v.password}))}
+else if(id==='home'){const n=v.number.trim().toUpperCase();const{data:{session}}=await db.auth.getSession();await ins('profiles',{id:uid,join_code:session.user.email.split(/[.@]/)[0],mobile:v.mobile,name:v.name,flat:v.wing==='No wing'?n:v.wing+'-'+n,role:'resident',residency:v.residency,occupancy:v.occupancy})}
 else if(id==='invite'){await ins('visitors',{...v,flat:me.flat,status:'Expected'});say('Gate pass created. Share the code below.')}
 else{await ins(id,{...v,flat:me.flat});say('Saved')}})});
 setInterval(()=>{if(me?.approved&&tab==='Home'&&!dirty&&!document.hidden)run(()=>{})},20000);

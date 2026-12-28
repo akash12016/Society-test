@@ -29,7 +29,7 @@ const table=(cols,rows,act)=>{shown=[cols,...rows.map(r=>cols.map(c=>r[c]))];ret
 const download=()=>btn('Download CSV',()=>{const csv=shown.map(r=>r.map(x=>{let s=String(x??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=tab+'.csv';a.click()});
 const person=['flat','name','role','residency','occupancy','mobile'];
 async function addUser(v){const t=supabase.createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'new-user'}});
-const d=await q(t.auth.signUp({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}));
+const d=await q(t.auth.signUp({email:code.toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}));
 await q(t.from('profiles').insert({id:d.user.id,join_code:code,name:v.name,flat:v.flat.trim().toUpperCase(),mobile:v.mobile||null,role:'resident'}));await upd('profiles',d.user.id,{approved:true,residency:v.residency||null})}
 const views={
 async Dashboard(){const[p,b,c,v]=await Promise.all(['profiles','bills','complaints','visitors'].map(get));const sum=a=>'₹'+a.reduce((t,x)=>t+ +x.amount,0);
@@ -52,7 +52,7 @@ async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=Object.keys(vie
 async function run(f){try{await f();if(me)await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
-if(id==='login'){db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(({error})=>error?say('Wrong username or password'):location.reload());return}
+if(id==='login'){db.auth.signInWithPassword({email:v.code.trim().toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(r=>r.error?db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}):r).then(({error})=>error?say('Wrong username or password'):location.reload());return}
 run(async()=>{say('');if(id==='find'){find=v;return}
 if(id==='add'){await addUser(v);say('Resident added')}
 else if(id==='bulk'){let ok=0;const bad=[];for(const line of v.rows.split('\n').filter(x=>x.trim())){const[name,flat,mobile,username,password]=line.split(',').map(x=>x.trim());try{if(!password)throw 0;await addUser({name,flat,mobile,username,password});ok++}catch(x){bad.push(name)}}say(ok+' added'+(bad.length?'. Failed: '+bad.join(', '):''))}
@@ -62,5 +62,5 @@ const{data:{session}}=await db.auth.getSession();const p=session&&await q(db.fro
 if(p?.approved&&p.role==='admin'){const[s]=await q(db.from('societies').select());
 if(!s)$('#v').innerHTML='<p>This society is switched off.</p>';else{me=p;code=s.code;$('header').textContent=s.name+' · code '+s.code;await draw()}}
 else if(session){$('#v').innerHTML='<p>This account is not an admin.</p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()})}
-else $('#v').innerHTML='<h3>Admin login</h3>'+form('login',inp('username','Username')+inp('password','Password','required type="password"'),'Log in')})().catch(()=>say('Could not start. Check index.html is in the same folder.'));
+else $('#v').innerHTML='<h3>Admin login</h3>'+form('login',inp('code','Society code')+inp('username','Username')+inp('password','Password','required type="password"'),'Log in')})().catch(()=>say('Could not start. Check index.html is in the same folder.'));
 </script></body></html>
