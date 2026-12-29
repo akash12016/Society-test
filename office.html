@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Society office</title>
+<style>
+body{margin:0;font:15px system-ui,sans-serif;background:#eef0fa;color:#191a3a}main{max-width:700px;margin:auto;padding:12px}
+h1{background:#343a8f;color:#fff;border-bottom:5px solid #ffb81f;border-radius:14px;padding:14px;font-size:1.3rem}
+button,input,select,a.b{font:inherit;padding:9px 12px;border:1px solid #aab;border-radius:8px;background:#fff;color:#191a3a;margin:0 6px 8px 0;box-sizing:border-box;text-decoration:none}
+button{font-weight:600}.y{background:#ffb81f}form input,form select{width:100%}
+.c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}.c b{display:block}
+</style></head><body><main><h1>Society office</h1><a class="b" id="back" href="index.html">← Back</a><p id="msg" role="status"></p><div id="nav"></div><div id="v">Loading…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,me,tab,acts=[];
+const say=t=>$('#msg').textContent=t;
+async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
+const get=t=>q(db.from(t).select().limit(2000));
+const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
+const card=(t,s,b='')=>`<div class="c"><b>${esc(t)}</b>${esc(s)}<div>${b}</div></div>`;
+const list=(a,f)=>a.length?a.map(f).join(''):'<p>Nothing yet</p>';
+const inp=(n,p,t='text',v='')=>`<input name="${n}" type="${t}" placeholder="${p}" aria-label="${p}" value="${esc(v)}" ${n==='mobile'?'':'required'}>`;
+const sel=(n,a,v)=>`<select name="${n}" aria-label="${n}">${a.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+const form=(id,body,l)=>`<form id="${id}" class="c">${body}<button class="y">${l}</button></form>`;
+const upd=(t,id,v)=>q(db.from(t).update(v).eq('id',id)),del=(t,id)=>btn('Remove',async()=>{if(confirm('Remove this?'))await q(db.from(t).delete().eq('id',id))});
+const flatInp=()=>me.role==='admin'?inp('flat','Flat, e.g. A-101'):'';
+const sum=a=>a.reduce((t,x)=>t+ +x.amount,0),rs=n=>'₹'+n.toLocaleString('en-IN');
+let editing=null;
+const shared={
+async Family(){return form('family',flatInp()+inp('name','Name')+sel('relation',['Spouse','Child','Parent','Other'])+inp('mobile','Mobile (optional)','tel'),'Add member')+list(await get('family'),x=>card(x.name,[x.flat,x.relation,x.mobile].filter(Boolean).join(' · '),del('family',x.id)))},
+async Pets(){return form('pets',flatInp()+inp('name','Pet name')+sel('type',['Dog','Cat','Bird','Other']),'Add pet')+list(await get('pets'),x=>card(x.name,x.flat+' · '+x.type,del('pets',x.id)))},
+async Requests(){const a=(await get('requests')).sort((x,y)=>y.id-x.id);return form('requests',flatInp()+sel('kind',['Move in','Move out','Delete my data','Document','Other'])+inp('details','Details and date'),'Send request')+list(a,x=>card(x.kind+' · '+x.flat,x.details+' · '+x.status,me.role==='admin'&&x.status==='Pending'?btn('Approve',()=>upd('requests',x.id,{status:'Approved'}),'y')+btn('Reject',()=>upd('requests',x.id,{status:'Rejected'})):''))}};
+const admin={
+async Overview(){const[p,f,v,b,c,r,e]=await Promise.all(['profiles','flats','visitors','bills','complaints','requests','expenses'].map(get));
+const res=p.filter(x=>x.approved&&x.role==='resident'),today=new Date().toDateString(),tv=v.filter(x=>new Date(x.created_at).toDateString()===today),paid=sum(b.filter(x=>x.paid)),spent=sum(e);
+return [['Flats',f.length],['Buildings',new Set(f.filter(x=>x.flat.includes('-')).map(x=>x.flat.split('-')[0])).size],['Owners',res.filter(x=>x.residency==='Flat owner').length],['Tenants',res.filter(x=>x.residency?.startsWith('Renting')).length],['Pending resident approvals',p.filter(x=>!x.approved&&!x.rejected&&x.role==='resident').length],['Visitor entries today',tv.length],['Visitors inside now',v.filter(x=>x.status==='Inside').length],['Maintenance collected',rs(paid)],['Outstanding',rs(sum(b.filter(x=>!x.paid)))],['Expenses',rs(spent)],['Collected minus expenses',rs(paid-spent)],['Open complaints',c.filter(x=>x.status!=='Resolved').length],['Pending requests',r.filter(x=>x.status==='Pending').length]].map(([l,n])=>card(n,l)).join('')},
+async Residents(){const a=(await get('profiles')).filter(x=>x.approved&&x.role==='resident'),x=a.find(x=>x.id===editing);
+if(x)return form('edit',inp('name','Owner or tenant name','text',x.name)+inp('mobile','Mobile','tel',x.mobile)+inp('flat','Flat','text',x.flat)+sel('residency',['Flat owner','Renting with family','Renting with flatmates'],x.residency),'Save changes')+btn('Cancel',()=>{editing=null});
+return list(a.sort((m,n)=>m.flat.localeCompare(n.flat,undefined,{numeric:true})),x=>card(x.flat+' · '+x.name,[x.mobile,x.residency].filter(Boolean).join(' · '),btn('Edit',()=>{editing=x.id})))+'<h3>Deleted residents</h3>'+list(await get('removed'),x=>card(x.flat+' · '+x.name,new Date(x.removed_at).toLocaleDateString('en-IN')))},
+async Complaints(){const[c,s]=await Promise.all(['complaints','staff'].map(get));return list(c.sort((a,b)=>b.id-a.id),x=>card(x.flat+': '+x.text,x.status+(x.assigned?' · '+x.assigned:''),x.status==='Resolved'?'':`<select id="s${x.id}" aria-label="Staff">${s.map(m=>`<option>${esc(m.name)}</option>`).join('')}</select>`+btn('Assign',async()=>{const n=$('#s'+x.id).value;if(!n)return say('Add staff in the admin page first');await upd('complaints',x.id,{assigned:n,status:'Assigned'})})+btn('Resolve',()=>upd('complaints',x.id,{status:'Resolved'}))))},
+async Expenses(){const a=(await get('expenses')).sort((x,y)=>y.date.localeCompare(x.date));return form('expenses',inp('date','Date','date')+inp('item','Spent on')+inp('amount','Amount ₹','number'),'Add expense')+`<p><b>Total ${rs(sum(a))}</b></p>`+list(a,x=>card(x.item,x.date+' · '+rs(+x.amount),del('expenses',x.id)))},
+async Emergency(){return '<p>Shows in residents’ notices. It does not ring their phones.</p>'+form('emergency',inp('text','Emergency message'),'Send to all residents')},
+...shared};
+async function draw(){acts=[];const views=me.role==='admin'?admin:shared;tab=tab in views?tab:Object.keys(views)[0];$('#nav').innerHTML=Object.keys(views).map(n=>btn(n,()=>{tab=n;editing=null;say('')},n===tab?'y':'')).join('');$('#v').innerHTML=await views[tab]()}
+async function run(f){try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
+document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));if(v.flat)v.flat=v.flat.trim().toUpperCase();
+run(async()=>{say('');if(id==='edit'){await upd('profiles',editing,v);editing=null}
+else if(id==='emergency')await q(db.from('notices').insert({text:'EMERGENCY: '+v.text}));
+else await q(db.from(id).insert(me.role==='admin'?v:{...v,flat:me.flat}));say('Saved')})});
+(async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);
+const{data:{session}}=await db.auth.getSession();if(session)me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());
+if(me?.approved&&['admin','resident'].includes(me.role)){$('#back').href=me.role+'.html';await draw()}else $('#v').innerHTML='<p>Log in as society admin or resident first.</p>'})().catch(()=>say('Could not start. Check office.sql was run.'));
+</script></body></html>
