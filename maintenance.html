@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maintenance</title>
+<style>
+body{margin:0;font:15px system-ui,sans-serif;background:#eef0fa;color:#191a3a}main{max-width:700px;margin:auto;padding:12px}
+h1{background:#343a8f;color:#fff;border-bottom:5px solid #ffb81f;border-radius:14px;padding:14px;font-size:1.3rem}
+button,input,select,textarea,a.b{font:inherit;padding:9px 12px;border:1px solid #aab;border-radius:8px;background:#fff;color:#191a3a;margin:0 6px 8px 0;box-sizing:border-box;text-decoration:none}
+button{font-weight:600}.y{background:#ffb81f}textarea,label input,label select{width:100%}label{display:block}
+.c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid #dde}td+td{text-align:right}
+@media print{body{background:#fff}.no,h1{display:none}}
+</style></head><body><main><h1>Maintenance</h1><p class="no"><a class="b" id="back" href="index.html">← Back</a></p><p id="msg" role="status"></p><div id="nav" class="no"></div><div id="v">Loading…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,me,soc,tab,acts=[],month=new Date().toLocaleDateString('en-CA').slice(0,7),view=null;
+const say=t=>$('#msg').textContent=t;
+async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
+const get=t=>q(db.from(t).select().limit(2000));
+const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
+const rs=n=>'₹'+Number(n).toLocaleString('en-IN');
+const field=(n,l,v='',x='type="number" min="0" step="any"')=>`<label>${l}<input name="${n}" value="${esc(v)}" ${x} required></label>`;
+const total=a=>a.reduce((t,x)=>t+ +x.amount,0);
+// one flat's bill: rates x area, per-flat charges, then simple interest on overdue bills
+function calc(f,c,old,m){
+const service=+c.service,items=[['Maintenance ('+f.area+' sq ft)',f.area*c.rate],['Service charges',service],['Sinking fund',f.area*c.sinking],['Repair fund',f.area*c.repair],['Water charges',+c.water],['Parking ('+f.parking+')',f.parking*c.parking],['Non-occupancy charges',f.rented?service*c.nonocc/100:0]];
+const due=old.filter(b=>b.flat===f.flat&&!b.paid&&b.month<m&&b.due_date&&b.due_date<new Date().toLocaleDateString('en-CA'));
+const principal=due.reduce((t,b)=>t+ +b.amount-(b.items||[]).filter(i=>i[0]==='Interest on arrears').reduce((s,i)=>s+i[1],0),0);
+items.push(['Interest on arrears',principal*c.interest/1200]);
+const list=items.map(([n,a])=>[n,Math.round(a)]).filter(i=>i[1]>0);
+return{flat:f.flat,month:m,items:list,amount:list.reduce((t,i)=>t+i[1],0),due_date:m+'-'+String(c.due_day).padStart(2,'0')}}
+function billView(b,all){const prev=total(all.filter(x=>x.flat===b.flat&&!x.paid&&x.month<b.month));
+return `<div class="c"><h3>${esc(soc.name)}</h3><p><b>${b.paid?'Receipt M-'+b.id:'Maintenance bill M-'+b.id}</b><br>Flat ${esc(b.flat)} · Month ${esc(b.month)}<br>Due date ${esc(b.due_date||'-')}</p><table>${(b.items||[['Maintenance',b.amount]]).map(i=>`<tr><td>${esc(i[0])}</td><td>${rs(i[1])}</td></tr>`).join('')}<tr><td><b>This bill</b></td><td><b>${rs(b.amount)}</b></td></tr>${!b.paid&&prev?`<tr><td>Previous unpaid bills</td><td>${rs(prev)}</td></tr><tr><td><b>Total payable</b></td><td><b>${rs(prev+ +b.amount)}</b></td></tr>`:''}</table>${b.paid?`<p>Paid on ${esc(b.paid_on||'-')} by ${esc(b.pay_mode||'-')} ${esc(b.reference||'')}</p>`:''}</div><div class="no">${btn('Print / Save PDF',()=>window.print(),'y')+btn('Back',()=>{view=null})}</div>`}
+const admin={
+async Charges(){const c=(await get('charges'))[0]||{};const f=(n,l,d=0,x)=>field(n,l,c[n]??d,x);return '<form id="charges" class="c">'+f('rate','Maintenance per sq ft (₹)')+f('service','Service charges per flat (₹)')+f('sinking','Sinking fund per sq ft (₹)')+f('repair','Repair fund per sq ft (₹)')+f('water','Water per flat (₹)')+f('parking','Per parking (₹)')+f('nonocc','Non-occupancy, % of service charges')+f('interest','Interest on overdue bills, % per year')+f('due_day','Due day of month (1-28)',15,'type="number" min="1" max="28"')+'<button class="y">Save rates</button></form>'},
+async Flats(){const a=(await get('flats')).sort((x,y)=>x.flat.localeCompare(y.flat,undefined,{numeric:true}));return '<form id="flats" class="c"><label>One per line: flat, sq ft, parking count, rented (yes/no)<textarea name="rows" rows="6" placeholder="A-101, 650, 1, no" required></textarea></label><button class="y">Save flats</button></form>'+`<p>${a.length} flats</p>`+a.map(f=>`<div class="c"><b>${esc(f.flat)}</b> · ${f.area} sq ft · parking ${f.parking}${f.rented?' · rented':''} ${btn('Remove',async()=>{if(confirm('Remove this flat?'))await q(db.from('flats').delete().eq('id',f.id))})}</div>`).join('')},
+async Bills(){const[all,flats,rates]=await Promise.all(['bills','flats','charges'].map(get));if(view){const b=all.find(x=>x.id===view);if(b)return billView(b,all)}
+const list=all.filter(b=>b.month===month).sort((x,y)=>x.flat.localeCompare(y.flat,undefined,{numeric:true}));
+return `<div class="c"><label>Month<input type="month" id="month" value="${month}"></label>`+btn('Generate bills for '+month,async()=>{const c=rates[0];if(!c)return say('Save the charge rates first');const rows=flats.map(f=>calc(f,c,all,month)).filter(r=>r.amount>0&&!all.some(b=>b.flat===r.flat&&b.month===month));if(!rows.length)return say('No new bills. Check flats and rates.');if(confirm('Create '+rows.length+' bills for '+month+'?')){await q(db.from('bills').insert(rows));say(rows.length+' bills created')}},'y')+'</div>'
++`<p>Billed ${rs(total(list))} · Collected ${rs(total(list.filter(b=>b.paid)))} · Pending ${rs(total(list.filter(b=>!b.paid)))}</p>`
++list.map(b=>`<div class="c"><b>${esc(b.flat)}</b> · ${rs(b.amount)} · ${b.paid?'Paid':'Pending'}<br>${btn('View',()=>{view=b.id})}${b.paid?'':`<select id="m${b.id}" aria-label="Payment mode"><option>UPI</option><option>Cash</option><option>Cheque</option><option>Bank transfer</option></select><input id="r${b.id}" placeholder="Reference no." aria-label="Reference">`+btn('Mark paid',async()=>{await q(db.from('bills').update({paid:true,paid_on:new Date().toLocaleDateString('en-CA'),pay_mode:$('#m'+b.id).value,reference:$('#r'+b.id).value}).eq('id',b.id))})+btn('Delete',async()=>{if(confirm('Delete this bill?'))await q(db.from('bills').delete().eq('id',b.id))})}</div>`).join('')}};
+const resident={async 'My bills'(){const all=await get('bills');if(view){const b=all.find(x=>x.id===view);if(b)return billView(b,all)}
+return `<p><b>Total due ${rs(total(all.filter(b=>!b.paid)))}</b></p>`+(all.sort((a,b)=>b.month.localeCompare(a.month)).map(b=>`<div class="c"><b>${esc(b.month)}</b> · ${rs(b.amount)} · ${b.paid?'Paid':'Pending'}<br>${btn('View bill',()=>{view=b.id})}</div>`).join('')||'<p>No bills yet</p>')}};
+async function draw(){acts=[];const views=me.role==='admin'?admin:resident;tab=tab in views?tab:Object.keys(views)[0];$('#nav').innerHTML=Object.keys(views).map(n=>btn(n,()=>{tab=n;view=null;say('')},n===tab?'y':'')).join('');$('#v').innerHTML=await views[tab]()}
+async function run(f){try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
+document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
+document.addEventListener('change',e=>{if(e.target.id==='month'&&e.target.value){month=e.target.value;run(()=>{})}});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
+run(async()=>{say('');if(id==='charges'){await q(db.from('charges').upsert({society_id:soc.id,...v}));say('Rates saved')}
+else{const bad=[],rows=[];for(const line of v.rows.split('\n').filter(x=>x.trim())){const[flat,area,parking='0',rented='']=line.split(',').map(x=>x.trim());if(flat&&+area>0&&Number.isInteger(+parking)&&+parking>=0)rows.push({society_id:soc.id,flat:flat.toUpperCase(),area:+area,parking:+parking,rented:/^y/i.test(rented)});else bad.push(line)}
+if(rows.length)await q(db.from('flats').upsert(rows,{onConflict:'society_id,flat'}));say(rows.length+' flats saved'+(bad.length?'. Check these lines: '+bad.join(' | '):''))}})});
+(async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);
+const{data:{session}}=await db.auth.getSession();if(session){me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());soc=(await q(db.from('societies').select()))[0]}
+if(me?.approved&&soc&&['admin','resident'].includes(me.role)){$('#back').href=me.role+'.html';await draw()}else $('#v').innerHTML='<p>Log in as society admin or resident, then open this page again.</p><a class="b" href="admin.html">Admin login</a><a class="b" href="resident.html">Resident login</a>'})().catch(()=>say('Could not start. Check maintenance.sql was run.'));
+</script></body></html>

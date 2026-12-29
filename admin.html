@@ -48,7 +48,7 @@ async Notices(){return form('notices',inp('text','Notice'),'Post')+table(['text'
 async 'Staff & parking'(){const[s,p]=await Promise.all(['staff','parking'].map(get));return form('staff',inp('name','Staff name')+inp('job','Job'),'Add staff')+table(['name','job','present_on'],s,r=>del('staff',r.id))+form('parking',inp('slot','Slot')+inp('flat','Flat')+inp('vehicle','Vehicle number'),'Assign parking')+table(['slot','flat','vehicle'],p,r=>del('parking',r.id))},
 async Bookings(){return table(['date','place','flat'],await get('bookings'),r=>del('bookings',r.id,'Cancel'))},
 async Contacts(){return form('contacts',sel('kind',['Resident','Guard','Emergency'])+inp('flat','Flat','')+inp('name','Name')+inp('phone','Phone'),'Add contact')+table(['kind','flat','name','phone'],await get('contacts'),r=>del('contacts',r.id))}};
-async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=Object.keys(views).map(n=>btn(n,()=>{tab=n;find={};say('')},n===tab?'y':'')).join('');const h=await views[tab]();if(t===turn)$('#v').innerHTML=h}
+async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=Object.keys(views).map(n=>n==='Billing'?btn('Maintenance',()=>{location.href='maintenance.html'}):btn(n,()=>{tab=n;find={};say('')},n===tab?'y':'')).join('');const h=await views[tab]();if(t===turn)$('#v').innerHTML=h}
 async function run(f){try{await f();if(me)await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
