@@ -51,7 +51,7 @@ document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefine
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
 if(id==='login'){db.auth.signInWithPassword({email:v.code.trim().toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(r=>r.error?db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}):r).then(({error})=>error?say('Wrong username or password'):location.reload());return}
 if(v.flat)v.flat=v.flat.trim().toUpperCase();
-run(async()=>{if(id==='find'){find=v.find.toLowerCase();return}if(id==='new'){await ins('visitors',{...v,status:'Waiting'});tab='Visitors'}else await ins(id,v);say('Saved')})});
+run(async()=>{if(id==='find'){find=v.find.toLowerCase();return}if(id==='new'){if((await db.from('blacklist').select().eq('mobile',v.mobile)).data?.length){say('STOP: this mobile is on the restricted list');return}await ins('visitors',{...v,status:'Waiting'});tab='Visitors'}else await ins(id,v);say('Saved')})});
 setInterval(()=>{if(me&&tab==='Visitors'&&!document.hidden)run(()=>{})},20000);
 (async()=>{const src=await(await fetch('index.html',{cache:'no-store'})).text(),m=src.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);
 const{data:{session}}=await db.auth.getSession();if(session)me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());

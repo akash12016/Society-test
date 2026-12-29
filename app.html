@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Society app</title><link rel="manifest" href="manifest.json">
+<style>
+body{margin:0;font:15px system-ui,sans-serif;background:#eef0fa;color:#191a3a}main{max-width:700px;margin:auto;padding:12px}
+h1{background:#343a8f;color:#fff;border-bottom:5px solid #ffb81f;border-radius:14px;padding:16px;font-size:1.3rem}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.g button{min-height:80px;margin:0}
+button,input,select{font:inherit;padding:10px 12px;border:1px solid #aab;border-radius:10px;background:#fff;color:#191a3a;margin:0 6px 8px 0;box-sizing:border-box}
+button{font-weight:600}.y{background:#ffb81f}form input,form select{width:100%}
+.c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}.c b{display:block}
+</style></head><body><main><h1 id="top">Society app</h1><p id="msg" role="status"></p><div id="v">Loading…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,domain,me,open=null,acts=[];
+const say=t=>$('#msg').textContent=t;
+async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
+const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
+const inp=([n,p,o])=>Array.isArray(o)?`<select name="${n}" aria-label="${p}">${o.map(x=>`<option>${x}</option>`).join('')}</select>`:`<input name="${n}" placeholder="${p}" aria-label="${p}" type="${o||'text'}" required>`;
+const upd=(t,id,v)=>q(db.from(t).update(v).eq('id',id));
+const flat=['flat','Flat, e.g. A-101'];
+// each module: fields, who can add, card text
+const M={
+Vehicles:{t:'vehicles',who:['admin','resident'],f:[flat,['type','Type',['Car','Bike','Other']],['number','Number plate']],s:x=>[x.number,'Flat '+x.flat+' · '+x.type]},
+'Domestic help':{t:'helpers',who:['admin','resident'],f:[flat,['name','Name'],['job','Job',['Maid','Cook','Driver','Nanny']],['mobile','Mobile','tel']],s:x=>[x.name+' · '+x.job,'Flat '+x.flat+' · '+x.mobile]},
+'Material gate pass':{t:'material',who:['admin','resident'],f:[flat,['direction','Direction',['Going out','Coming in']],['items','Items and date']],s:x=>[x.direction+' · Flat '+x.flat,x.items+' · '+x.status]},
+Amenities:{t:'amenities',who:['admin'],f:[['name','Amenity name']],s:x=>[x.name,'']},
+'Restricted visitors':{t:'blacklist',who:['admin'],f:[['name','Name'],['mobile','Mobile','tel'],['reason','Reason']],s:x=>[x.name+' · '+x.mobile,x.reason]},
+'Shift handover':{t:'shifts',who:['security'],f:[['note','Handover note']],s:x=>[x.note,new Date(x.created_at).toLocaleString('en-IN')]},
+'Guard attendance':{t:'attendance',who:[],f:[],s:x=>[x.name+' · '+x.action,new Date(x.at).toLocaleString('en-IN')+(x.lat?' · '+x.lat+', '+x.lng:' · no location')]}};
+const page=(l,u)=>[l,()=>{location.href=u}],mod=n=>[n,()=>{open=n}];
+const tiles=r=>r==='superadmin'?[page('Societies and society admins','superadmin.html')]:r==='admin'?[page('Residents and approvals','admin.html'),page('Maintenance and receipts','maintenance.html'),page('Office: summary, complaints, expenses','office.html'),...['Vehicles','Domestic help','Material gate pass','Amenities','Restricted visitors','Guard attendance','Shift handover'].map(mod)]
+:r==='resident'?[page('Visitors, notices, complaints, booking','resident.html'),page('My bills','maintenance.html'),page('Family, pets, move in/out','office.html'),...['Vehicles','Domestic help','Material gate pass'].map(mod)]
+:[page('Gate desk and visitors','security.html'),...['Vehicles','Domestic help','Material gate pass','Restricted visitors','Guard attendance','Shift handover'].map(mod)];
+const punch=action=>()=>new Promise(res=>{const save=p=>q(db.from('attendance').insert({action,lat:p?.coords.latitude.toFixed(5),lng:p?.coords.longitude.toFixed(5)})).then(res,res);navigator.geolocation?navigator.geolocation.getCurrentPosition(save,()=>save(),{timeout:8000}):save()});
+async function view(){const m=M[open],a=await q(db.from(m.t).select().order('id',{ascending:false}).limit(300)),r=me.role;
+const add=m.who.includes(r)?`<form class="c">${m.f.filter(f=>!(f===flat&&r!=='admin')).map(inp).join('')}<button class="y">Save</button></form>`:'';
+return btn('← Home',()=>{open=null;say('')})+`<h3>${open}</h3>`+(open==='Guard attendance'&&r==='security'?btn('Punch in',punch('In'),'y')+btn('Punch out',punch('Out')):'')+add+(a.map(x=>{const[t,s]=m.s(x);let b='';
+if(open==='Material gate pass'){if(r==='admin'&&x.status==='Pending')b=btn('Approve',()=>upd(m.t,x.id,{status:'Approved'}),'y')+btn('Reject',()=>upd(m.t,x.id,{status:'Rejected'}));if(r==='security'&&x.status==='Approved')b=btn('Passed gate',()=>upd(m.t,x.id,{status:'Passed gate'}),'y')}
+else if(open!=='Guard attendance'&&m.who.includes(r)&&open!=='Shift handover')b=btn('Remove',async()=>{if(confirm('Remove this?'))await q(db.from(m.t).delete().eq('id',x.id))});
+return `<div class="c"><b>${esc(t)}</b>${esc(s)}<div>${b}</div></div>`}).join('')||'<p>Nothing yet</p>')}
+async function draw(){acts=[];let h;
+if(!me)h='<form id="login" class="c">'+'<input name="code" placeholder="Society code (super admin: leave empty)" aria-label="Society code">'+inp(['username','Username'])+inp(['password','Password','password'])+'<button class="y">Log in</button></form><a href="index.html">New here? Register</a>';
+else if(!me.approved)h='<p>Waiting for approval. Residents and admins approve from their society.</p>';
+else h=open?await view():'<div class="g">'+tiles(me.role).map(([l,f])=>btn(l,f)).join('')+'</div>';
+if(me){$('#top').textContent=me.name+' · '+({resident:'Resident · Flat '+me.flat,admin:'Society admin',security:'Watchman'}[me.role]||'');h+='<p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()})+'</p>'}
+$('#v').innerHTML=h}
+async function load(){const{data:{session}}=await db.auth.getSession();me=session?await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle()):null;if(session&&await q(db.rpc('is_super')))me={role:'superadmin',name:'Super admin',approved:true}}
+async function run(f){try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
+document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
+document.addEventListener('submit',e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
+run(async()=>{say('');if(e.target.id==='login'){const u=v.username.trim().toLowerCase()+'@'+domain;const c=v.code.trim().toLowerCase();let r=await db.auth.signInWithPassword({email:(c?c+'.':'')+u,password:v.password});if(r.error)r=await db.auth.signInWithPassword({email:u,password:v.password});if(r.error){say('Wrong code, username or password');return}await load()}
+else{if(v.flat)v.flat=v.flat.trim().toUpperCase();if(M[open].f.includes(flat)&&me.role==='resident')v.flat=me.flat;await q(db.from(M[open].t).insert(v));say('Saved')}})});
+(async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);domain=s.match(/const DOMAIN='([^']+)'/)[1];db=supabase.createClient(m[1],m[2]);await load();await draw()})().catch(()=>say('Could not start. Check system.sql was run.'));
+</script></body></html>
