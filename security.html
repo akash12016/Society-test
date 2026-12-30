@@ -11,14 +11,26 @@ input,select{background:#fff;border:1px solid #bbc;font-weight:400}
 .g{background:#17803d;color:#fff}.r{background:#c62828;color:#fff}
 .k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px;margin:auto}.k button{margin:0;font-size:1.5rem}
 #code{text-align:center;font-size:2rem;letter-spacing:8px;min-height:44px}
-</style></head><body>
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>/* Society Gate look */
+body{background:#eef1f4;color:#17233b;font-family:Mukta,system-ui,sans-serif}
+h1,header{background:repeating-linear-gradient(115deg,#f5b800 0 22px,#17233b 22px 44px) bottom/100% 8px no-repeat,#eef1f4;color:#17233b;border:0;border-radius:0;padding-bottom:20px;font-weight:800}
+.c,.t,.s div{background:#fff;border:1px solid #d5dbe4;border-radius:8px}
+input,select,textarea{background:#eef1f4;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button,a.b{font-family:inherit;background:#fff;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button.y,button.g,a.b.g{background:#146c5a;border-color:#146c5a;color:#fff}
+header button{color:#17233b}
+header button.on{background:#146c5a;color:#fff;border-radius:6px}
+nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
+</style>
+</head><body>
 <header id="nav"></header><main><p id="msg" role="status"></p><div id="v">Loading…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const TYPES=['Guest','Delivery','Cab','Gas delivery','Grocery','Carpenter','Beautician','Repair','Pest control','Interior designer','Other'];
 const TABS=['Code','New entry','Visitors','Regulars','Parcels','History','Contacts','More'];
-let db,me,domain,tab='Code',code='',acts=[],find='';
+let db,me,domain,tab='Code',code='',acts=[],find='',gate='Main';try{gate=localStorage.gate||gate}catch(e){}
 const say=t=>$('#msg').textContent=t;
 async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
 const get=t=>q(db.from(t).select().order('id',{ascending:false}).limit(200));
@@ -34,24 +46,24 @@ const when=d=>d?new Date(d).toLocaleString('en-IN',{dateStyle:'short',timeStyle:
 const tel=p=>p?`<a class="b g" href="tel:${esc(String(p).replace(/[^0-9+]/g,''))}">Call</a>`:'';
 const info=v=>[v.type,v.company,'Flat '+v.flat,v.vehicle&&'Vehicle '+v.vehicle].filter(Boolean).join(' · ');
 const views={
-async Code(){return `<div id="code">${code||'------'}</div><div class="k">${[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k=>btn(k,async()=>{say('');if(k==='⌫')code=code.slice(0,-1);else if(k==='OK'){const d=await q(db.from('visitors').update({status:'Inside'}).eq('code',code).eq('status','Expected').select());say(d.length?'ALLOW: '+d[0].name+', flat '+d[0].flat:'Code not found');code=''}else if(code.length<6)code+=k},k==='OK'?'g':'')).join('')}</div>`},
+async Code(){return `<div id="code">${code||'------'}</div><div class="k">${[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k=>btn(k,async()=>{say('');if(k==='⌫')code=code.slice(0,-1);else if(k==='OK'){const d=await q(db.from('visitors').update({status:'Inside',gate}).eq('code',code).eq('status','Expected').select());say(d.length?'ALLOW: '+d[0].name+', flat '+d[0].flat:'Code not found');code=''}else if(code.length<6)code+=k},k==='OK'?'g':'')).join('')}</div>`},
 async 'New entry'(){return form('new',sel('type',TYPES)+inp('name','Visitor name')+inp('flat','Flat, e.g. A-101')+inp('mobile','Mobile (10 digits)','pattern="[0-9]{10}"','tel')+inp('company','Company (optional)','')+inp('vehicle','Vehicle last 4 digits','pattern="[0-9]{4}"'),'Ask resident')},
 async Visitors(){const[a,s]=await Promise.all([get('visitors'),get('sos')]);const inside=a.filter(v=>v.status==='Inside'),wait=a.filter(v=>['Waiting','Approved','Denied'].includes(v.status));
 return s.map(x=>card('SOS: flat '+x.flat,when(x.created_at),btn('Attended',()=>q(db.from('sos').delete().eq('id',x.id)),'r'))).join('')+`<h3>Inside (${inside.length})</h3>`+list(inside,v=>card(v.name,info(v)+(v.in_at?' · '+ago(v.in_at):''),tel(v.mobile)+btn('OUT',()=>upd('visitors',v.id,{status:'Left'}),'r')))
-+`<h3>Waiting (${wait.length})</h3>`+list(wait,v=>card(v.name,info(v)+' · '+v.status,v.status==='Approved'?btn('IN',()=>upd('visitors',v.id,{status:'Inside'}),'g'):tel(v.mobile)))},
++`<h3>Waiting (${wait.length})</h3>`+list(wait,v=>card(v.name,info(v)+' · '+v.status,v.status==='Approved'?btn('IN',()=>upd('visitors',v.id,{status:'Inside',gate}),'g'):tel(v.mobile)))},
 async Regulars(){const a=await get('frequent');return list(a,f=>card(f.name,f.type+(f.inside?' · inside '+ago(f.changed_at):''),tel(f.mobile)+btn(f.inside?'OUT':'IN',()=>upd('frequent',f.id,{inside:!f.inside,changed_at:new Date().toISOString()}),f.inside?'r':'g')))+form('frequent',inp('name','Name')+sel('type',['Maid','Cook','Driver','Laundry','Milk','Newspaper','Gas','Other'])+inp('mobile','Mobile','','tel'),'Add regular')},
 async Parcels(){const a=await get('parcels');return form('parcels',inp('flat','Flat')+inp('company','Courier / company'),'Keep parcel')+list(a,p=>card('Flat '+p.flat,p.company+' · '+p.status+' · '+when(p.created_at),p.status==='At gate'?btn('Collected',()=>upd('parcels',p.id,{status:'Collected'}),'g'):''))},
 async History(){const a=(await get('visitors')).filter(v=>['Inside','Left'].includes(v.status)&&(v.flat+' '+v.name).toLowerCase().includes(find));return form('find',inp('find','Flat or name',''),'Search')+list(a,v=>card(v.name,info(v)+' · In '+when(v.in_at)+' · Out '+when(v.out_at)))},
 async Contacts(){const a=await get('contacts');return ['Resident','Guard','Emergency'].map(k=>`<h3>${k}</h3>`+list(a.filter(c=>c.kind===k),c=>card((c.flat?c.flat+' · ':'')+c.name,c.phone,tel(c.phone)))).join('')+(me.role==='admin'?form('contacts',sel('kind',['Resident','Guard','Emergency'])+inp('flat','Flat (residents)','')+inp('name','Name')+inp('phone','Phone','required','tel'),'Add contact'):'')},
 async More(){const[i,n]=await Promise.all([get('incidents'),get('notices')]);return '<h3>Report incident</h3>'+form('incidents',inp('text','What happened?'),'Report')+list(i,x=>card(x.text,when(x.created_at)))+'<h3>Notices</h3>'+list(n,x=>card(x.text,when(x.created_at)))+btn('Sign out',async()=>{await db.auth.signOut();location.reload()})}};
 let turn=0;
-async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=TABS.map(n=>btn(n,()=>{tab=n;say('')},n===tab?'on':'')).join('');const h=await views[tab]();if(t===turn)$('#v').innerHTML=h}
+async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=btn('Gate: '+gate+' ⇄',()=>{gate=gate==='Main'?'Club':'Main';try{localStorage.gate=gate}catch(e){}})+TABS.map(n=>btn(n,()=>{tab=n;say('')},n===tab?'on':'')).join('');const h=await views[tab]();if(t===turn)$('#v').innerHTML=h}
 async function run(f){try{await f();if(me?.approved)await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
 if(id==='login'){db.auth.signInWithPassword({email:v.code.trim().toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(r=>r.error?db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}):r).then(({error})=>error?say('Wrong username or password'):location.reload());return}
 if(v.flat)v.flat=v.flat.trim().toUpperCase();
-run(async()=>{if(id==='find'){find=v.find.toLowerCase();return}if(id==='new'){if((await db.from('blacklist').select().eq('mobile',v.mobile)).data?.length){say('STOP: this mobile is on the restricted list');return}await ins('visitors',{...v,status:'Waiting'});tab='Visitors'}else await ins(id,v);say('Saved')})});
+run(async()=>{if(id==='find'){find=v.find.toLowerCase();return}if(id==='new'){if((await db.from('blacklist').select().eq('mobile',v.mobile)).data?.length){say('STOP: this mobile is on the restricted list');return}await ins('visitors',{...v,status:'Waiting',gate});tab='Visitors'}else await ins(id,v);say('Saved')})});
 setInterval(()=>{if(me&&tab==='Visitors'&&!document.hidden)run(()=>{})},20000);
 (async()=>{const src=await(await fetch('index.html',{cache:'no-store'})).text(),m=src.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);
 const{data:{session}}=await db.auth.getSession();if(session)me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());

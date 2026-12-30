@@ -7,7 +7,19 @@ button,input,select,textarea,a.b{font:inherit;padding:9px 12px;border:1px solid 
 button{font-weight:600}.y{background:#ffb81f}textarea,label input,label select{width:100%}label{display:block}
 .c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid #dde}td+td{text-align:right}
 @media print{body{background:#fff}.no,h1{display:none}}
-</style></head><body><main><h1>Maintenance</h1><p class="no"><a class="b" id="back" href="index.html">← Back</a></p><p id="msg" role="status"></p><div id="nav" class="no"></div><div id="v">Loading…</div></main>
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>/* Society Gate look */
+body{background:#eef1f4;color:#17233b;font-family:Mukta,system-ui,sans-serif}
+h1,header{background:repeating-linear-gradient(115deg,#f5b800 0 22px,#17233b 22px 44px) bottom/100% 8px no-repeat,#eef1f4;color:#17233b;border:0;border-radius:0;padding-bottom:20px;font-weight:800}
+.c,.t,.s div{background:#fff;border:1px solid #d5dbe4;border-radius:8px}
+input,select,textarea{background:#eef1f4;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button,a.b{font-family:inherit;background:#fff;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button.y,button.g,a.b.g{background:#146c5a;border-color:#146c5a;color:#fff}
+header button{color:#17233b}
+header button.on{background:#146c5a;color:#fff;border-radius:6px}
+nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
+</style>
+</head><body><main><h1>Maintenance</h1><p class="no"><a class="b" id="back" href="index.html">← Back</a></p><p id="msg" role="status"></p><div id="nav" class="no"></div><div id="v">Loading…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');

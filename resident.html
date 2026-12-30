@@ -10,12 +10,24 @@ button,input,select,a.b{font:inherit;font-weight:600;border:0;border-radius:10px
 input,select{background:#fff;border:1px solid #bbc;font-weight:400;box-sizing:border-box;width:100%}
 .c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}.c small{display:block;margin-bottom:6px;color:#555}
 .g{background:#ffb81f;color:#221900}.w{background:#ffe3c2}
-</style></head><body>
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>/* Society Gate look */
+body{background:#eef1f4;color:#17233b;font-family:Mukta,system-ui,sans-serif}
+h1,header{background:repeating-linear-gradient(115deg,#f5b800 0 22px,#17233b 22px 44px) bottom/100% 8px no-repeat,#eef1f4;color:#17233b;border:0;border-radius:0;padding-bottom:20px;font-weight:800}
+.c,.t,.s div{background:#fff;border:1px solid #d5dbe4;border-radius:8px}
+input,select,textarea{background:#eef1f4;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button,a.b{font-family:inherit;background:#fff;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button.y,button.g,a.b.g{background:#146c5a;border-color:#146c5a;color:#fff}
+header button{color:#17233b}
+header button.on{background:#146c5a;color:#fff;border-radius:6px}
+nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
+</style>
+</head><body>
 <header id="top">My home</header><main><p id="msg" role="status"></p><div id="v">Loading…</div></main><nav id="nav"></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let db,domain,uid,me,tab='Home',acts=[],seen=0,turn=0,dirty=false;
+let db,domain,uid,me,tab='Home',acts=[],seen=0,turn=0,dirty=false,pend=null;
 const say=t=>$('#msg').textContent=t;
 async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
 const get=t=>q(db.from(t).select().order('id',{ascending:false}).limit(100));
@@ -45,7 +57,7 @@ async Profile(){const hs=await get('homes');return list('My flats',hs,x=>card('F
 async function draw(){const t=++turn;acts=[];let h;$('#nav').innerHTML='';
 const{data:{session}}=await db.auth.getSession();uid=session?.user.id;
 me=uid?await q(db.from('profiles').select().eq('id',uid).maybeSingle()):null;
-if(!uid)h='<h3>New resident</h3>'+form('signup',user,'Create account')+'<p>Already registered? <a href="app.html">Log in</a></p>';
+if(!uid)h='<h3>New resident</h3>'+(pend?form('verify',inp('otp','OTP from your email','required inputmode="numeric" autocomplete="one-time-code"')+inp('password','New password (8 or more)','required type="password" minlength="8"'),'Verify and continue')+btn('Change email',()=>{pend=null}):form('signup',inp('code','Society code')+inp('email','Email','required type="email" autocapitalize="none"'),'Send OTP'))+'<p>Already registered? <a href="app.html">Log in</a></p>';
 else if(!me)h='<h3>Add your home</h3>'+form('home',inp('name','Your name')+inp('mobile','Mobile number (10 digits)','required pattern="[0-9]{10}" inputmode="numeric" maxlength="10"')+sel('wing','Building',['A','B','C','D','No wing'])+inp('number','Flat number, e.g. 001')+sel('residency','You are',['Flat owner','Renting with family','Renting with flatmates'])+sel('occupancy','Occupancy',['Currently residing','Flat is let out','Flat is empty']),'Add flat')+out();
 else if(me.role!=='resident')h=card('This is the resident page','You are logged in as '+me.role,'<a class="b g" href="index.html">Open main app</a>'+out());
 else if(!me.approved)h=card('Approval pending','Flat '+me.flat,'<p>✅ Request sent to your society admin</p><p>⏳ Waiting for verification</p>','w')+btn('Check again',()=>{})+out();
@@ -59,8 +71,10 @@ document.addEventListener('input',()=>dirty=true);
 document.addEventListener('change',e=>{if(e.target.id==='sw'){const p_flat=e.target.value;seen=0;run(async()=>{say('');await q(db.rpc('switch_flat',{p_flat}))})}});
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
 run(async()=>{say('');
-if(id==='login'||id==='signup'){if(id==='login')await q(db.auth.signInWithPassword({email:v.code.trim().toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(r=>r.error?db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}):r));else await q(db.auth.signUp({email:v.code.trim().toLowerCase()+'.'+v.username.toLowerCase()+'@'+domain,password:v.password}))}
-else if(id==='home'){const n=v.number.trim().toUpperCase();const{data:{session}}=await db.auth.getSession();await ins('profiles',{id:uid,join_code:session.user.email.split(/[.@]/)[0],mobile:v.mobile,name:v.name,flat:v.wing==='No wing'?n:v.wing+'-'+n,role:'resident',residency:v.residency,occupancy:v.occupancy})}
+if(id==='signup'){const c={email:v.email.trim().toLowerCase(),code:v.code.trim().toUpperCase()};await q(db.auth.signInWithOtp({email:c.email,options:{data:{code:c.code}}}));pend=c;say('OTP sent. Check your email and spam folder.')}
+else if(id==='verify'){await q(db.auth.verifyOtp({email:pend.email,token:v.otp.trim(),type:'email'}));await q(db.auth.updateUser({password:v.password,data:{code:pend.code}}));pend=null}
+else if(id==='login'){if(id==='login')await q(db.auth.signInWithPassword({email:v.code.trim().toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(r=>r.error?db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}):r))}
+else if(id==='home'){const n=v.number.trim().toUpperCase();const{data:{session}}=await db.auth.getSession();await ins('profiles',{id:uid,join_code:session.user.user_metadata.code||session.user.email.split(/[.@]/)[0],mobile:v.mobile,name:v.name,flat:v.wing==='No wing'?n:v.wing+'-'+n,role:'resident',residency:v.residency,occupancy:v.occupancy})}
 else if(id==='homes'){await ins('homes',{flat:v.flat.trim().toUpperCase()});say('Request sent to admin')}
 else if(id==='invite'){await ins('visitors',{...v,flat:me.flat,status:'Expected'});say('Gate pass created. Share the code below.')}
 else{await ins(id,{...v,flat:me.flat});say('Saved')}})});

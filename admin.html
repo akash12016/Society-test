@@ -10,7 +10,19 @@ button,input,select,textarea{font:inherit;border:1px solid #bbc;border-radius:8p
 button{font-weight:600;cursor:pointer}.y{background:#ffb81f;border-color:#ffb81f}textarea{width:100%}
 .s{display:flex;flex-wrap:wrap;gap:10px}.s div{background:#fff;border-radius:12px;padding:14px;min-width:130px}.s b{display:block;font-size:1.8rem}
 .t{overflow-x:auto;background:#fff;border-radius:10px;margin-bottom:14px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #dde;white-space:nowrap}
-</style></head><body>
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>/* Society Gate look */
+body{background:#eef1f4;color:#17233b;font-family:Mukta,system-ui,sans-serif}
+h1,header{background:repeating-linear-gradient(115deg,#f5b800 0 22px,#17233b 22px 44px) bottom/100% 8px no-repeat,#eef1f4;color:#17233b;border:0;border-radius:0;padding-bottom:20px;font-weight:800}
+.c,.t,.s div{background:#fff;border:1px solid #d5dbe4;border-radius:8px}
+input,select,textarea{background:#eef1f4;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button,a.b{font-family:inherit;background:#fff;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button.y,button.g,a.b.g{background:#146c5a;border-color:#146c5a;color:#fff}
+header button{color:#17233b}
+header button.on{background:#146c5a;color:#fff;border-radius:6px}
+nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
+</style>
+</head><body>
 <header>Society admin</header><nav id="nav"></nav><main><p id="msg" role="status"></p><div id="v">Loading…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -42,8 +54,8 @@ async Approvals(){const all=await get('profiles'),p=all.filter(x=>!x.approved);
 const extra=(await get('homes')).filter(x=>!x.approved).map(x=>({...x,name:all.find(u=>u.id===x.user_id)?.name}));
 return '<h3>Extra flat requests</h3>'+table(['flat','name'],extra,r=>btn('Approve',()=>upd('homes',r.id,{approved:true}),'y')+del('homes',r.id,'Reject'))+'<h3>New requests</h3>'+table(person,p.filter(x=>!x.rejected),r=>btn('Approve',()=>upd('profiles',r.id,{approved:true}),'y')+btn('Reject',()=>upd('profiles',r.id,{rejected:true})))+'<h3>Rejected</h3>'+table(person,p.filter(x=>x.rejected),r=>btn('Restore',()=>upd('profiles',r.id,{rejected:false}))+del('profiles',r.id))},
 async 'Move in/out'(){return form('moves',inp('flat','Flat')+inp('name','Name')+sel('kind',['Move in','Move out'])+inp('date','Date','required type="date"'),'Record')+table(['date','flat','name','kind'],(await get('moves')).sort((a,b)=>b.date.localeCompare(a.date)),r=>del('moves',r.id))+download()},
-async 'Gate report'(){const d=find.day;const rows=(await get('visitors')).filter(x=>!d||(x.in_at||x.created_at||'').startsWith(d)).sort((a,b)=>b.id-a.id).map(x=>({...x,in_time:x.in_at&&new Date(x.in_at).toLocaleString('en-IN'),out_time:x.out_at&&new Date(x.out_at).toLocaleString('en-IN')}));
-return form('find',inp('day','Date',`type="date" value="${esc(d)}"`),'Filter')+table(['name','flat','type','status','in_time','out_time'],rows)+download()},
+async 'Gate report'(){const d=find.day;const rows=(await get('visitors')).filter(x=>!d||(x.in_at||x.created_at||'').startsWith(d)).filter(x=>!['Main','Club'].includes(find.gate)||x.gate===find.gate).sort((a,b)=>b.id-a.id).map(x=>({...x,in_time:x.in_at&&new Date(x.in_at).toLocaleString('en-IN'),out_time:x.out_at&&new Date(x.out_at).toLocaleString('en-IN')}));
+return form('find',inp('day','Date',`type="date" value="${esc(d)}"`)+sel('gate',['All gates','Main','Club'],'Gate'),'Filter')+table(['name','flat','gate','type','status','in_time','out_time'],rows)+download()},
 async Billing(){return form('bills',inp('flat','Flat')+inp('month','Month','required type="month"')+inp('amount','Amount ₹','required type="number" min="1"'),'Add bill')+table(['flat','month','amount','paid'],(await get('bills')).sort((a,b)=>b.id-a.id),r=>(r.paid?'':btn('Mark paid',()=>upd('bills',r.id,{paid:true})))+del('bills',r.id))+download()},
 async Complaints(){return table(['flat','text','status'],(await get('complaints')).sort((a,b)=>b.id-a.id),r=>r.status==='Resolved'?'':btn('Resolve',()=>upd('complaints',r.id,{status:'Resolved'})))},
 async Notices(){return form('notices',inp('text','Notice'),'Post')+table(['text'],await get('notices'),r=>del('notices',r.id))},

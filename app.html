@@ -7,7 +7,19 @@ h1{background:#343a8f;color:#fff;border-bottom:5px solid #ffb81f;border-radius:1
 button,input,select{font:inherit;padding:10px 12px;border:1px solid #aab;border-radius:10px;background:#fff;color:#191a3a;margin:0 6px 8px 0;box-sizing:border-box}
 button{font-weight:600}.y{background:#ffb81f}form input,form select{width:100%}
 .c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}.c b{display:block}
-</style></head><body><main><h1 id="top">Society app</h1><p id="msg" role="status"></p><div id="v">Loading…</div></main>
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>/* Society Gate look */
+body{background:#eef1f4;color:#17233b;font-family:Mukta,system-ui,sans-serif}
+h1,header{background:repeating-linear-gradient(115deg,#f5b800 0 22px,#17233b 22px 44px) bottom/100% 8px no-repeat,#eef1f4;color:#17233b;border:0;border-radius:0;padding-bottom:20px;font-weight:800}
+.c,.t,.s div{background:#fff;border:1px solid #d5dbe4;border-radius:8px}
+input,select,textarea{background:#eef1f4;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button,a.b{font-family:inherit;background:#fff;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button.y,button.g,a.b.g{background:#146c5a;border-color:#146c5a;color:#fff}
+header button{color:#17233b}
+header button.on{background:#146c5a;color:#fff;border-radius:6px}
+nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
+</style>
+</head><body><main><h1 id="top">Society Gate</h1><p id="msg" role="status"></p><div id="v">Loading…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -38,11 +50,22 @@ return btn('← Home',()=>{open=null;say('')})+`<h3>${open}</h3>`+(open==='Guard
 if(open==='Material gate pass'){if(r==='admin'&&x.status==='Pending')b=btn('Approve',()=>upd(m.t,x.id,{status:'Approved'}),'y')+btn('Reject',()=>upd(m.t,x.id,{status:'Rejected'}));if(r==='security'&&x.status==='Approved')b=btn('Passed gate',()=>upd(m.t,x.id,{status:'Passed gate'}),'y')}
 else if(open!=='Guard attendance'&&m.who.includes(r)&&open!=='Shift handover')b=btn('Remove',async()=>{if(confirm('Remove this?'))await q(db.from(m.t).delete().eq('id',x.id))});
 return `<div class="c"><b>${esc(t)}</b>${esc(s)}<div>${b}</div></div>`}).join('')||'<p>Nothing yet</p>')}
+async function stats(){const r=me.role,g=async t=>(await db.from(t).select()).data,
+n=(a,f=()=>true)=>a?a.filter(f).length:'–',sum=a=>a?'₹'+a.reduce((t,x)=>t+Number(x.amount||0),0):'–',
+today=x=>new Date(x.in_at||x.created_at).toDateString()===new Date().toDateString(),open_=x=>x.status!=='Resolved';let c=[];
+if(r==='superadmin'){const s=await g('societies');c=[['Societies',n(s)],['Active',n(s,x=>x.active)],['Total flats',s?s.reduce((t,x)=>t+(x.flats||0),0):'–'],['Monthly fees','₹'+(s||[]).filter(x=>x.active).reduce((t,x)=>t+Number(x.monthly_fee||0),0)]]}
+else if(r==='admin'){const[f,p,v,b,cm,rq,mt,e]=await Promise.all(['flats','profiles','visitors','bills','complaints','requests','material','expenses'].map(g)),res=x=>x.role==='resident'&&x.approved;
+c=[['Flats',n(f)],['Buildings',f?new Set(f.map(x=>String(x.flat).split('-')[0])).size:'–'],['Owners',n(p,x=>res(x)&&x.residency==='Flat owner')],['Tenants',n(p,x=>res(x)&&String(x.residency).startsWith('Renting'))],['Pending approvals',n(p,x=>!x.approved&&!x.rejected)],['Visitors today',n(v,today)],['Collected',sum(b&&b.filter(x=>x.paid))],['Outstanding',sum(b&&b.filter(x=>!x.paid))],['Expenses',sum(e)],['Open complaints',n(cm,open_)],['Pending requests',rq&&mt?n(rq,x=>x.status==='Pending')+n(mt,x=>x.status==='Pending'):'–']]}
+else if(r==='resident'){const[b,cm,v,f,nt]=await Promise.all(['bills','complaints','visitors','family','notices'].map(g)),own=x=>x.flat===me.flat;
+c=[['Amount due',sum(b&&b.filter(x=>own(x)&&!x.paid))],['Open complaints',n(cm,x=>own(x)&&open_(x))],['Visitors waiting',n(v,x=>own(x)&&x.status==='Waiting')],['Family members',n(f,own)],['Notices',n(nt)]]}
+else{const[v,pc,so,mt]=await Promise.all(['visitors','parcels','sos','material'].map(g));
+c=[['Inside now',n(v,x=>x.status==='Inside')],['Waiting approval',n(v,x=>x.status==='Waiting')],['Visitors today',n(v,today)],['Parcels at gate',n(pc,x=>x.status==='At gate')],['SOS alerts',n(so)],['Gate passes to pass',n(mt,x=>x.status==='Approved')]]}
+return '<div class="g" style="margin-bottom:14px">'+c.map(([l,x])=>`<div class="c" style="margin:0">${l}<b style="font-size:1.5rem">${x}</b></div>`).join('')+'</div>'}
 async function draw(){acts=[];let h;
 if(!me&&uid)h='<p><b>Password is correct, but this account has not joined a society.</b></p><form id="join" class="c">'+inp(['code','Society code'])+inp(['name','Your name'])+inp(['mobile','Mobile (10 digits)','tel'])+inp(['role','Role',['Watchman','Society admin']])+'<button class="y">Send request</button></form><p>Residents: <a href="resident.html">add your home here</a>.</p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()});
-else if(!me)h='<form id="login" class="c">'+'<input name="code" placeholder="Society code (super admin: leave empty)" aria-label="Society code">'+inp(['username','Username'])+inp(['password','Password','password'])+'<button class="y">Log in</button></form><details class="c" open><summary><b style="display:inline">New society admin or watchman</b></summary><form id="reg">'+inp(['code','Society code'])+inp(['name','Your name'])+inp(['role','Role',['Watchman','Society admin']])+inp(['mobile','Mobile (10 digits)','tel'])+inp(['username','Username'])+inp(['password','Password (8 or more)','password'])+'<button class="y">Send request</button></form></details><p><a href="resident.html">New resident? Register</a></p>';
+else if(!me)h='<form id="login" class="c">'+'<input name="code" placeholder="Society code (super admin: leave empty)" aria-label="Society code">'+inp(['username','Username or email'])+inp(['password','Password','password'])+'<button class="y">Log in</button></form><details class="c" open><summary><b style="display:inline">New society admin or watchman</b></summary><form id="reg">'+inp(['code','Society code'])+inp(['name','Your name'])+inp(['role','Role',['Watchman','Society admin']])+inp(['mobile','Mobile (10 digits)','tel'])+inp(['username','Username'])+inp(['password','Password (8 or more)','password'])+'<button class="y">Send request</button></form></details><p><a href="resident.html">New resident? Register</a></p>';
 else if(!me.approved)h='<p>Waiting for approval. Residents and admins approve from their society.</p>';
-else h=open?await view():'<div class="g">'+tiles(me.role).map(([l,f])=>btn(l,f)).join('')+'</div>';
+else h=open?await view():await stats()+'<div class="g">'+tiles(me.role).map(([l,f])=>btn(l,f)).join('')+'</div>';
 if(me){$('#top').textContent=me.name+' · '+({resident:'Resident · Flat '+me.flat,admin:'Society admin',security:'Watchman'}[me.role]||'');h+='<p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()})+'</p>'}
 $('#v').innerHTML=h}
 async function load(){const{data:{session}}=await db.auth.getSession();uid=session?.user.id;me=session?await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle()):null;if(session&&await q(db.rpc('is_super')))me={role:'superadmin',name:'Super admin',approved:true}}
@@ -57,7 +80,7 @@ const c={email:v.code.trim().toLowerCase()+'.'+v.username.toLowerCase()+'@'+doma
 let r=await db.auth.signUp(c);if(r.error)r=await db.auth.signInWithPassword(c);if(r.error)return say(r.error.message);
 const{error}=await db.from('profiles').insert({id:r.data.user.id,join_code:v.code,name:v.name,mobile:v.mobile,role,flat:role==='security'?'GATE':'OFFICE'});
 await db.auth.signOut();await load();say(error?(error.code==='23505'?'This username is already registered. Log in instead.':error.message):'Request sent. Wait for approval.')}
-else if(e.target.id==='login'){const u=v.username.trim().toLowerCase()+'@'+domain;const c=v.code.trim().toLowerCase();let r=await db.auth.signInWithPassword({email:(c?c+'.':'')+u,password:v.password});if(r.error)r=await db.auth.signInWithPassword({email:u,password:v.password});if(r.error){say('Wrong code, username or password');return}await load()}
+else if(e.target.id==='login'){const n=v.username.trim().toLowerCase(),u=n.includes('@')?n:n+'@'+domain;const c=v.code.trim().toLowerCase();let r=await db.auth.signInWithPassword({email:(c?c+'.':'')+u,password:v.password});if(r.error)r=await db.auth.signInWithPassword({email:u,password:v.password});if(r.error){say('Wrong code, username or password');return}await load()}
 else if(e.target.id==='join'){const role=v.role==='Watchman'?'security':'admin';await q(db.from('profiles').insert({id:uid,join_code:v.code,name:v.name,mobile:v.mobile,role,flat:role==='security'?'GATE':'OFFICE'}));await load();say('Request sent')}
 else{if(v.flat)v.flat=v.flat.trim().toUpperCase();if(M[open].f.includes(flat)&&me.role==='resident')v.flat=me.flat;await q(db.from(M[open].t).insert(v));say('Saved')}})});
 (async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);domain=s.match(/const DOMAIN='([^']+)'/)[1];db=supabase.createClient(m[1],m[2]);await load();await draw()})().catch(()=>say('Could not start. Check system.sql was run.'));
