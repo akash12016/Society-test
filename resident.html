@@ -27,7 +27,7 @@ nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let db,domain,uid,me,tab='Visitors',acts=[],seen=0,turn=0,dirty=false,pend=null;
+let db,domain,uid,me,tab=decodeURIComponent(location.hash.slice(1))||'Visitors',acts=[],seen=0,turn=0,dirty=false,pend=null;
 const say=t=>$('#msg').textContent=t;
 async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
 const get=t=>q(db.from(t).select().order('id',{ascending:false}).limit(100));
@@ -63,7 +63,7 @@ else if(me.role!=='resident')h=card('This is the resident page','You are logged 
 else if(!me.approved)h=card('Approval pending','Flat '+me.flat,'<p>✅ Request sent to your society admin</p><p>⏳ Waiting for verification</p>','w')+btn('Check again',()=>{})+out();
 else if(!(await q(db.from('societies').select('name'))).length)h=card('Society switched off','Contact your society office')+out();
 else{const flats=[...new Set([me.flat,...(await get('homes')).filter(x=>x.approved).map(x=>x.flat)])];
-$('#top').innerHTML=flats.length>1?'<select id="sw" aria-label="Choose flat">'+flats.map(x=>`<option value="${esc(x)}" ${x===me.flat?'selected':''}>Flat ${esc(x)}</option>`).join('')+'</select>':'Flat '+esc(me.flat);$('#nav').innerHTML=btn('🏠 Home',()=>{location.href='app.html'})+Object.keys(views).map(n=>btn(n==='Home'?'SOS':n,()=>{tab=n;say('')},n===tab?'on':'')).join('');h=await views[tab]()}
+$('#top').innerHTML=flats.length>1?'<select id="sw" aria-label="Choose flat">'+flats.map(x=>`<option value="${esc(x)}" ${x===me.flat?'selected':''}>Flat ${esc(x)}</option>`).join('')+'</select>':'Flat '+esc(me.flat);$('#nav').innerHTML=btn('🏠 Home',()=>{location.href='app.html'})+'<b style="padding:12px">'+(tab==='Home'?'SOS':tab)+'</b>';h=await views[tab]()}
 if(t===turn){$('#v').innerHTML=h;dirty=false}}
 async function run(f){try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
