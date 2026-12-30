@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Family member</title>
+<style>
+body{margin:0;font:15px system-ui,sans-serif;background:#eef0fa;color:#191a3a}main{max-width:700px;margin:auto;padding:12px}
+h1{background:#343a8f;color:#fff;border-bottom:5px solid #ffb81f;border-radius:14px;padding:14px;font-size:1.3rem}
+button,input,select,textarea,a.b{font:inherit;padding:9px 12px;border:1px solid #aab;border-radius:8px;background:#fff;color:#191a3a;margin:0 6px 8px 0;box-sizing:border-box;text-decoration:none}
+button{font-weight:600}.y{background:#ffb81f}textarea,label input,label select{width:100%}label{display:block}
+.c{background:#fff;border-radius:12px;padding:12px;margin-bottom:8px}table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid #dde}td+td{text-align:right}
+@media print{body{background:#fff}.no,h1{display:none}}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>/* Society Gate look */
+body{background:#eef1f4;color:#17233b;font-family:Mukta,system-ui,sans-serif}
+h1,header{background:repeating-linear-gradient(115deg,#f5b800 0 22px,#17233b 22px 44px) bottom/100% 8px no-repeat,#eef1f4;color:#17233b;border:0;border-radius:0;padding-bottom:20px;font-weight:800}
+.c,.t,.s div{background:#fff;border:1px solid #d5dbe4;border-radius:8px}
+input,select,textarea{background:#eef1f4;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button,a.b{font-family:inherit;background:#fff;color:#17233b;border:1px solid #d5dbe4;border-radius:6px}
+button.y,button.g,a.b.g{background:#146c5a;border-color:#146c5a;color:#fff}
+header button{color:#17233b}
+header button.on{background:#146c5a;color:#fff;border-radius:6px}
+nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
+</style>
+</head><body><main><h1>Family member</h1><a href="app.html" style="display:inline-block;margin:10px 12px 0;padding:8px 14px;border-radius:6px;background:#146c5a;color:#fff;text-decoration:none;font-weight:600">🏠 Home</a><p id="msg" role="status"></p><div id="nav" class="no"></div><div id="v">Loading…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db,user,me,inv,email='',acts=[];
+const say=t=>$('#msg').textContent=t;
+async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
+const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
+const inp=(n,l,x='')=>`<label>${l}<input name="${n}" ${x} required></label>`;
+const out=()=>btn('Sign out',async()=>{await db.auth.signOut()});
+async function draw(){acts=[];const{data:{session}}=await db.auth.getSession();user=session?.user;
+me=user?await q(db.from('profiles').select().eq('id',user.id).maybeSingle()):null;
+if(!user)return email?'<form id="verify" class="c">'+inp('otp','OTP from your email','inputmode="numeric"')+inp('password','Create password (8 or more)','type="password" minlength="8"')+'<button class="y">Verify</button></form>'+btn('Change email',()=>{email=''}):'<form id="send" class="c"><b>Join your family</b>'+inp('email','Email the owner added','type="email"')+'<button class="y">Send OTP</button></form>';
+if(!me){inv=(await q(db.from('family_invites').select().eq('email',user.email)))[0];
+return inv?`<form id="join" class="c"><b>${esc(inv.name)} · Flat ${esc(inv.flat)}</b>`+inp('mobile','Mobile (10 digits)','type="tel" pattern="[0-9]{10}"')+'<button class="y">Send for admin approval</button></form>'+out():'<div class="c">The flat owner has not added this email. Ask the owner to add it.</div>'+out()}
+if(!me.approved)return '<div class="c">Waiting for admin approval. Flat '+esc(me.flat)+'</div>'+out();
+if(me.role!=='resident'||me.residency!=='Flat owner')return '<div class="c">Only the flat owner can add members.</div><a class="b" href="app.html">Open my dashboard</a>';
+const all=await q(db.from('family_invites').select().eq('flat',me.flat).order('name'));
+return '<form id="add" class="c"><b>Add member · Flat '+esc(me.flat)+'</b>'+inp('name','Member name')+inp('email','Member email','type="email"')+'<button class="y">Add member</button></form>'+all.map(m=>`<div class="c"><b>${esc(m.name)}</b><br>${esc(m.email)}<br>${btn('Remove invite',async()=>{await q(db.from('family_invites').delete().eq('id',m.id))})}</div>`).join('')}
+async function run(f){try{await f();$('#v').innerHTML=await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
+document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target)),mail=String(v.email||'').trim().toLowerCase();
+run(async()=>{say('');
+if(id==='send'){await q(db.auth.signInWithOtp({email:mail}));email=mail;say('OTP sent. Use only the newest email.')}
+else if(id==='verify'){await q(db.auth.verifyOtp({email,token:v.otp.trim(),type:'email'}));const{error}=await db.auth.updateUser({password:v.password});if(error)say(error.message);email=''}
+else if(id==='join'){await q(db.from('profiles').insert({id:user.id,join_code:inv.join_code,name:inv.name,mobile:v.mobile,flat:inv.flat,role:'resident',residency:'Family member',occupancy:'Currently residing'}));say('Sent to admin')}
+else{await q(db.from('family_invites').insert({society_id:me.society_id,flat:me.flat,join_code:me.join_code,name:v.name.trim(),email:mail}));e.target.reset();say('Added. Ask them to open the app and tap Family member.')}})});
+(async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);await run(()=>{})})().catch(()=>say('Could not start.'));
+</script></body></html>
