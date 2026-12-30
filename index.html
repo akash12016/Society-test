@@ -1,11 +1,153 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Society test</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#343a8f">
-<style>body{font:16px system-ui,sans-serif;max-width:520px;margin:auto;padding:14px}h1{background:#343a8f;color:#fff;padding:16px;border-radius:14px;border-bottom:6px solid #ffb81f}
-a,input,select,button{display:block;box-sizing:border-box;width:100%;font:inherit;padding:11px;margin-bottom:8px;border:1px solid #99a;border-radius:9px}button{background:#ffb81f;font-weight:700}</style></head><body>
-<h1>Society test v8</h1><a href="app.html" style="display:block;text-align:center;font-weight:700;text-decoration:none;color:#221900;background:#ffb81f">Log in</a><a href="resident.html" style="display:block;text-align:center;font-weight:700;text-decoration:none;color:#221900;background:#fff">New resident? Register</a>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Society Gate</title>
+<meta name="claude:search" content="A housing society management prototype with super admin, society admin, resident and watchman logins. Manage flats, approvals, visitors, maintenance bills, complaints and gate entries.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17233b;--mute:#5b667a;--line:#d5dbe4;--go:#146c5a;--sign:#f5b800;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101726;--card:#1a2337;--ink:#eef1f7;--mute:#a3aec2;--line:#303c56;--go:#2fa58b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101726;--card:#1a2337;--ink:#eef1f7;--mute:#a3aec2;--line:#303c56;--go:#2fa58b;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Mukta,system-ui,sans-serif}
+header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.boom{height:8px;background:repeating-linear-gradient(115deg,var(--sign) 0 22px,#17233b 22px 44px)}
+main{max-width:720px;margin:auto;padding:14px}h1{font-size:22px;margin:0;font-weight:800}h2{font-size:19px;margin:14px 0 8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px;overflow-wrap:anywhere}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:8px}
+input,select{display:block;width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+button,.btn{font:600 15px Mukta,system-ui,sans-serif;padding:8px 14px;border-radius:6px;border:1px solid var(--go);background:var(--go);color:#fff;cursor:pointer;margin:4px 6px 0 0}
+button.alt{background:none;color:var(--ink);border-color:var(--line)}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}nav button{white-space:nowrap;margin:0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stats div{margin:0}.stats b{display:block;font-size:24px}
+img{max-width:120px;border-radius:6px;display:block}small{color:var(--mute)}
+#msg{position:fixed;bottom:0;left:0;right:0;background:var(--sign);color:#17233b;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));font-weight:600}#msg:empty{display:none}
+</style>
+<header><h1 id="ttl">Society Gate</h1><span id="out"></span></header><div class="boom"></div>
+<main id="app"></main><div id="msg" role="status"></div>
 <script>
-const db=supabase.createClient('https://nwtynyeagrjctghbvety.supabase.co','sb_publishable_rG9nuxXfQ9gsqAJhNcXmyg_W-ZTCZ_I');
-const DOMAIN='akash12016.github.io';
-location.replace('app.html');
-</script></body></html>
+let D={soc:[],rec:{}};try{D=JSON.parse(localStorage.sg)||D}catch(e){}
+let me=null,tab='',edit=null,q='',view='login',otp='';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const save=()=>{try{localStorage.sg=JSON.stringify(D)}catch(e){say('Storage is full or blocked. This change will be lost on reload.')}};
+const say=t=>{$('#msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('#msg').textContent='',4000)};
+const uid=()=>Math.random().toString(36).slice(2,8).toUpperCase(),today=()=>new Date().toLocaleDateString('en-CA'),now=()=>new Date().toLocaleString('en-IN');
+const col=c=>D.rec[c]=D.rec[c]||[];
+const mine=c=>col(c).filter(r=>r.sid===me.sid);
+/* screen: fields, status buttons */
+const M={
+Residents:['Name,Mobile,Wing,Flat,Type:Owner|Tenant,Photo:file,Document:file,User,Password','Approved,Rejected,Deleted'],
+Family:['Flat,Name,Relation,Mobile'],
+Moves:['Flat,Name,Move:Move in|Move out,Date:date','Approved,Rejected'],
+Pets:['Flat,Pet name,Kind,Vaccinated:Yes|No'],
+Buildings:['Building or wing,Floors,Flats in it'],
+Flats:['Wing,Flat,State:Occupied|Vacant'],
+Parking:['Slot,Flat,Vehicle number'],
+Vehicles:['Flat,Vehicle:Car|Bike,Number plate,Photo:file','Approved'],
+'Staff and help':['Name,Role:Maid|Driver|Cook|Electrician|Other,Mobile,Flat,Photo:file','In,Out'],
+Guards:['Name,Mobile,Guard code'],
+Amenities:['Amenity:Clubhouse|Hall|Sports,Flat,Date:date,Slot:Morning|Afternoon|Evening','Approved,Rejected'],
+Bills:['Flat,Month,Amount:number,Due:date','Paid'],
+Expenses:['Head,Amount:number,Date:date'],
+Complaints:['Flat,Subject,Details,Assigned to','In progress,Closed'],
+Notices:['Title,Message,Kind:Notice|Announcement|Emergency'],
+Documents:['Flat,Title,Kind:Owner|Tenant|NOC|Society,File:file','Issued'],
+Visitors:['Name,Mobile,Flat,Purpose:Guest|Food|Courier|Parcel|Service,Gate:Main|Club,Date:date,Vehicle number,Photo:file','Approved,Rejected,In,Out'],
+'Gate pass':['Flat,Goods,Direction:In|Out,Date:date','Approved,Rejected,Done'],
+Blacklist:['Name,Mobile,Reason'],
+Attendance:['Guard,Selfie:file,Place','Out'],
+Handover:['Shift:Day|Night,From guard,To guard,Notes'],
+Polls:['Question,Option A,Option B','Closed'],
+Emergency:['Name,Role,Phone'],
+'Data deletion':['Flat,Name,Reason','Done']};
+const tabs={admin:['Home',...Object.keys(M)],
+res:['Home','Profile','Family','Visitors','Bills','Complaints','Notices','Amenities','Vehicles','Staff and help','Documents','Emergency','Polls','Moves','Pets','Gate pass','Data deletion'],
+guard:['Home','Visitors','Staff and help','Vehicles','Gate pass','Blacklist','Attendance','Handover','Emergency']};
+const resAdd='Family,Visitors,Complaints,Amenities,Vehicles,Staff and help,Moves,Pets,Gate pass,Data deletion',guardAdd='Visitors,Vehicles,Attendance,Handover';
+const flatKey=r=>r.Wing+'-'+r.Flat;
+function input(f,v){const[n,t]=f.split(':');const a=`data-f="${n}"`;
+if(t&&t.includes('|'))return`<label>${n}<select ${a}>${t.split('|').map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></label>`;
+return`<label>${n}<input ${a} type="${t||(n==='Password'?'password':'text')}" ${t==='file'?'accept="image/*"':`value="${esc(v)}"`}></label>`}
+const form=(fs,o={})=>fs.map(f=>input(f,o[f.split(':')[0]])).join('');
+const btn=(label,act,arg='',alt)=>`<button ${alt?'class="alt"':''} data-a="${act}" data-x="${esc(arg)}">${label}</button>`;
+const shrink=file=>new Promise(ok=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,400/i.width);c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.6))};i.onerror=()=>ok('');i.src=URL.createObjectURL(file)});
+async function read(){const o={};for(const el of document.querySelectorAll('[data-f]')){if(el.type==='file'){if(el.files[0])o[el.dataset.f]=await shrink(el.files[0])}else o[el.dataset.f]=el.value.trim()}return o}
+
+function login(){
+const link=(t,v)=>btn(t,'go',v,1);
+if(view==='new')return`<h2>New resident</h2><div class="box">${form(['Mobile'])}${btn('Send OTP','otp')}${form(['OTP','User','Password','Name','State','City','Society code'])}<small id="sn"></small>${form(['Wing','Flat','Type:Owner|Tenant'])}${btn('Register','register')}${link('Back','login')}</div>`;
+if(view==='guard')return`<h2>Watchman login</h2><div class="box">${form(['Society code','Guard code'])}${btn('Log in','guard')}${link('Back','login')}</div>`;
+return`<h2>Log in</h2><div class="box">${form(['User','Password'])}${btn('Log in','login')}</div>${link('New resident','new')}${link('Watchman','guard')}<p><small>Demo super admin: superadmin / admin123</small></p>`}
+
+function superView(){return`<h2>${edit?'Edit society':'Add society'}</h2><div class="box">${form(['Society name','Admin name','Admin phone','City','Total flats:number','Monthly fee:number','Expiry:date'],D.soc.find(s=>s.code===edit))}${btn(edit?'Save society':'Add society','addSoc')}</div><h2>Societies</h2>${D.soc.map(s=>`<div class="box"><b>${esc(s['Society name'])}</b> (${s.off?'Disabled':s.Expiry<today()?'Expired':'Active'})<br>${esc(s.City)}, ${esc(s['Total flats'])} flats, ₹${esc(s['Monthly fee'])}/month<br>Admin: ${esc(s['Admin name'])}, ${esc(s['Admin phone'])}<br>Code: <b>${s.code}</b><br>Admin user: ${s.user}, password: ${esc(s.pass)}<br>Expires: ${esc(s.Expiry)}<br>${btn('Edit','edit',s.code,1)}${btn(s.off?'Enable':'Disable','toggle',s.code,1)}</div>`).join('')||'<p>No societies yet. Add the first one above.</p>'}`}
+
+function home(){
+const sum=(a)=>a.reduce((t,r)=>t+(+r.Amount||0),0),s=me.soc;
+if(me.role!=='admin'){const n=mine('Notices').slice(-3).reverse();return`<div class="box"><b>${esc(me.name)}</b><br>${me.role==='res'?'Flat '+esc(me.flat):'Watchman on duty'}</div>${me.role==='guard'?btn('Send SOS','sos'):''}${n.map(r=>`<div class="box"><b>${esc(r.Kind)}: ${esc(r.Title)}</b><br>${esc(r.Message)}</div>`).join('')}`}
+const R=mine('Residents'),ok=R.filter(r=>r.status==='Approved'),B=mine('Bills'),paid=sum(B.filter(b=>b.status==='Paid')),n=(c,f)=>mine(c).filter(f).length;
+return`<div class="stats">${[['Flats',s['Total flats']],['Buildings',mine('Buildings').length],['Owners',ok.filter(r=>r.Type==='Owner').length],['Tenants',ok.filter(r=>r.Type==='Tenant').length],['Pending approvals',n('Residents',r=>r.status==='Pending')],['Visitors today',n('Visitors',r=>r.Date===today())],['Collected','₹'+paid],['Outstanding','₹'+(sum(B)-paid)],['Expenses','₹'+sum(mine('Expenses'))],['Balance','₹'+(paid-sum(mine('Expenses')))],['Open complaints',n('Complaints',r=>r.status!=='Closed')],['Pending requests',['Moves','Amenities','Gate pass','Data deletion'].reduce((t,c)=>t+n(c,r=>r.status==='Pending'),0)]].map(x=>`<div class="box">${x[0]}<b>${x[1]}</b></div>`).join('')}</div>`}
+
+function list(c){
+const[fs,st]=M[c];let F=fs.split(',');const res=me.role==='res',adm=me.role==='admin';
+const canAdd=adm||(res?resAdd:guardAdd).split(',').includes(c);
+if(res)F=F.filter(f=>!/^(Flat$|Assigned|Gate)/.test(f));
+let rows=mine(c).filter(r=>!res||['Notices','Emergency','Polls'].includes(c)||r.flat===me.flat||r.Flat===me.flat);
+if(q)rows=rows.filter(r=>Object.entries(r).some(([k,v])=>!/Photo|Password|File|Document|Selfie/.test(k)&&String(v).toLowerCase().includes(q.toLowerCase())));
+const acts=r=>{let a=st?st.split(','):[];
+if(res)a=c==='Bills'&&r.status!=='Paid'?['Pay']:c==='Complaints'&&r.status!=='Closed'?['Closed']:c==='Visitors'&&r.status==='Pending'?['Approved','Rejected']:[];
+if(me.role==='guard')a=c==='Visitors'?(r.status==='Approved'?['In']:r.status==='In'?['Out']:r.status==='Pending'?['Approved','Rejected']:[]):['Staff and help','Attendance'].includes(c)?a:c==='Gate pass'&&r.status==='Approved'?['Done']:[];
+let h=a.filter(x=>x!==r.status).map(x=>btn(x==='Pay'?'Pay (demo)':'Mark '+x.toLowerCase(),'status',r.id+'|'+x)).join('');
+if(c==='Polls'&&res&&r.status!=='Closed')h+=['A','B'].map(k=>btn('Vote '+esc(r['Option '+k]),'vote',r.id+'|'+k)).join('');
+if(adm)h+=btn('Edit','edit',r.id,1)+btn(c==='Residents'?'Erase data':'Delete','del',r.id,1);return h};
+return`<h2>${c}</h2>${canAdd?`<details class="box" ${edit?'open':''}><summary>${edit?'Edit record':'Add new'}</summary>${form(F,mine(c).find(r=>r.id===edit))}${btn('Save','add')}</details>`:''}
+${c==='Bills'&&adm?btn('Create this month’s bills','bills'):''}
+<label>Search name, flat, gate or status<input id="q" value="${esc(q)}">${btn('Search','search','',1)}</label>
+${rows.slice().reverse().map(r=>`<div class="box">${[...fs.split(','),'Flat'].filter((f,i,a)=>a.indexOf(f)===i).map(f=>{const[k,t]=f.split(':'),v=r[k];return!v||k==='Password'?'':t==='file'?`${k}<img src="${esc(v)}" alt="${k}">`:`<div><small>${k}</small> ${esc(v)}</div>`}).join('')}
+${c==='Polls'?`<div>Votes: ${Object.values(r.votes||{}).filter(v=>v==='A').length} / ${Object.values(r.votes||{}).filter(v=>v==='B').length}</div>`:''}<small>${r.status?r.status+', ':''}${esc(r.at)}${r.receipt?', receipt '+r.receipt:''}</small><br>${acts(r)}</div>`).join('')||'<p>Nothing here yet.</p>'}`}
+
+function draw(){
+$('#ttl').textContent=me?.soc?me.soc['Society name']:'Society Gate';
+$('#out').innerHTML=me?btn('Log out','out','',1):'';
+let h;
+if(!me)h=login();else if(me.role==='super')h=superView();
+else{h=`<nav>${tabs[me.role].map(t=>btn(t,'tab',t,t!==tab)).join('')}</nav>`;
+if(tab==='Home')h+=home();else if(tab==='Profile'){const r=mine('Residents').find(r=>r.id===me.id)||{};h+=`<div class="box">${['Name','Mobile','Type','Wing','Flat'].map(k=>`<div><small>${k}</small> ${esc(r[k])}</div>`).join('')}<small>Add members under Family.</small></div>`}else h+=list(tab)}
+$('#app').innerHTML=h}
+const enter=m=>{if(m.soc&&(m.soc.off||m.soc.Expiry<today()))return say('This society’s plan is inactive. Contact the super admin.');me={...m,sid:m.soc?.code};tab='Home';view='login';draw()};
+
+const A={
+go:x=>{view=x;draw()},out:()=>{me=null;edit=null;q='';draw()},tab:x=>{tab=x;edit=null;q='';draw()},edit:x=>{edit=x;draw();scrollTo(0,0)},search:()=>{q=$('#q').value;draw()},
+login:async()=>{const{User:u,Password:p}=await read();
+if(u==='superadmin'&&p==='admin123')return enter({role:'super'});
+const s=D.soc.find(s=>s.user===u&&s.pass===p);if(s)return enter({role:'admin',name:s['Admin name'],soc:s});
+const r=col('Residents').find(r=>r.User===u&&r.Password===p);if(!r||!u)return say('Wrong user or password.');
+if(r.status!=='Approved')return say(r.status==='Pending'?'Wait for admin approval.':'This account is '+r.status.toLowerCase()+'.');
+enter({role:'res',id:r.id,name:r.Name,flat:flatKey(r),soc:D.soc.find(s=>s.code===r.sid)})},
+otp:()=>{otp=String(Math.floor(1000+Math.random()*9000));say('Demo OTP: '+otp+' (no SMS is sent)')},
+register:async()=>{const o=await read(),s=D.soc.find(s=>s.code===o['Society code'].toUpperCase());
+if(!otp||o.OTP!==otp)return say('Send the OTP and enter it correctly.');
+if(!s||s.off||s.Expiry<today())return say('No active society has that code.');
+if(!o.User||!o.Password||!o.Name||!o.Wing||!o.Flat)return say('Fill in user, password, name, wing and flat.');
+if(o.User==='superadmin'||D.soc.some(x=>x.user===o.User)||col('Residents').some(r=>r.User===o.User))return say('That user name is taken.');
+delete o.OTP;col('Residents').push({...o,id:uid(),sid:s.code,status:'Pending',at:now()});otp='';view='login';save();draw();say('Registered with '+s['Society name']+'. Wait for admin approval.')},
+guard:async()=>{const o=await read(),s=D.soc.find(s=>s.code===o['Society code'].toUpperCase()),g=s&&col('Guards').find(g=>g.sid===s.code&&g['Guard code']&&g['Guard code']===o['Guard code']);g?enter({role:'guard',name:g.Name,soc:s}):say('Wrong society code or guard code.')},
+addSoc:async()=>{const o=await read();if(!o['Society name']||!o['Admin name']||!o.Expiry)return say('Enter society name, admin name and expiry date.');
+const s=D.soc.find(s=>s.code===edit);if(s)Object.assign(s,o);else{const code=uid();D.soc.push({...o,code,user:'admin_'+code.toLowerCase(),pass:uid()+uid()})}edit=null;save();draw();say('Society saved.')},
+toggle:x=>{const s=D.soc.find(s=>s.code===x);s.off=!s.off;save();draw()},
+add:async()=>{const c=tab,o=await read();const first=M[c][0].split(',').map(f=>f.split(':')[0]).find(k=>k in o);if(!o[first])return say('Enter '+first+'.');
+if(me.role==='res')o.Flat=o.flat=me.flat;
+if(c==='Visitors'){if(mine('Blacklist').some(b=>b.Mobile&&b.Mobile===o.Mobile))return say('Blocked: this mobile number is blacklisted.');o.Date=o.Date||today()}
+if(c==='Guards')o['Guard code']=o['Guard code']||uid();
+if(c==='Attendance')o.Guard=o.Guard||me.name;
+if(c==='Amenities'&&mine(c).some(r=>r.id!==edit&&r.status!=='Rejected'&&r.Amenity===o.Amenity&&r.Date===o.Date&&r.Slot===o.Slot))return say('That slot is already booked.');
+const old=mine(c).find(r=>r.id===edit);
+if(old)Object.assign(old,o);else col(c).push({...o,id:uid(),sid:me.sid,at:now(),status:M[c][1]?(c==='Residents'||(c==='Visitors'&&me.role!=='res')?'Pending':c==='Visitors'?'Approved':c==='Attendance'?'In':c==='Complaints'?'Open':c==='Bills'?'Unpaid':'Pending'):''});
+edit=null;save();draw();say('Saved.')},
+status:x=>{let[id,v]=x.split('|');const r=mine(tab).find(r=>r.id===id);if(v==='Pay'){v='Paid';r.receipt='R-'+uid()}r.status=v;r.at=now();save();draw()},
+vote:x=>{const[id,k]=x.split('|'),r=mine(tab).find(r=>r.id===id);(r.votes=r.votes||{})[me.flat]=k;save();draw();say('Vote saved.')},
+del:(x,el)=>{if(el.dataset.sure){D.rec[tab]=col(tab).filter(r=>r.id!==x);save();draw()}else{el.dataset.sure=1;el.textContent='Tap again to remove for good'}},
+bills:()=>{const m=today().slice(0,7),flats=[...new Set(mine('Residents').filter(r=>r.status==='Approved').map(flatKey))];let n=0;
+const amt=2000;flats.forEach(f=>{if(!mine('Bills').some(b=>b.Flat===f&&b.Month===m)){col('Bills').push({id:uid(),sid:me.sid,Flat:f,Month:m,Amount:amt,status:'Unpaid',at:now()});n++}});save();draw();say(n+' bills created at ₹'+amt+'. Edit any bill to change the amount.')},
+sos:()=>{col('Notices').push({id:uid(),sid:me.sid,Title:'SOS from the gate',Message:me.name+' raised an SOS at '+now(),Kind:'Emergency',at:now()});save();draw();say('SOS posted to notices. Also call emergency services on 112.')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.x,b)});
+document.addEventListener('input',e=>{if(e.target.dataset.f==='Society code'&&view==='new'){const s=D.soc.find(s=>s.code===e.target.value.trim().toUpperCase());$('#sn').textContent=s?s['Society name']:''}});
+draw();
+</script>
