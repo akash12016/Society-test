@@ -11,7 +11,7 @@ button{font-weight:600}.y{background:#ffb81f}form input,form select{width:100%}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let db,domain,me,open=null,acts=[];
+let db,domain,uid,me,open=null,acts=[];
 const say=t=>$('#msg').textContent=t;
 async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
 const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
@@ -39,16 +39,26 @@ if(open==='Material gate pass'){if(r==='admin'&&x.status==='Pending')b=btn('Appr
 else if(open!=='Guard attendance'&&m.who.includes(r)&&open!=='Shift handover')b=btn('Remove',async()=>{if(confirm('Remove this?'))await q(db.from(m.t).delete().eq('id',x.id))});
 return `<div class="c"><b>${esc(t)}</b>${esc(s)}<div>${b}</div></div>`}).join('')||'<p>Nothing yet</p>')}
 async function draw(){acts=[];let h;
-if(!me)h='<form id="login" class="c">'+'<input name="code" placeholder="Society code (super admin: leave empty)" aria-label="Society code">'+inp(['username','Username'])+inp(['password','Password','password'])+'<button class="y">Log in</button></form><a href="index.html">New here? Register</a>';
+if(!me&&uid)h='<p><b>Password is correct, but this account has not joined a society.</b></p><form id="join" class="c">'+inp(['code','Society code'])+inp(['name','Your name'])+inp(['mobile','Mobile (10 digits)','tel'])+inp(['role','Role',['Watchman','Society admin']])+'<button class="y">Send request</button></form><p>Residents: <a href="resident.html">add your home here</a>.</p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()});
+else if(!me)h='<form id="login" class="c">'+'<input name="code" placeholder="Society code (super admin: leave empty)" aria-label="Society code">'+inp(['username','Username'])+inp(['password','Password','password'])+'<button class="y">Log in</button></form><details class="c"><summary><b style="display:inline">New society admin or watchman</b></summary><form id="reg">'+inp(['code','Society code'])+inp(['name','Your name'])+inp(['role','Role',['Watchman','Society admin']])+inp(['mobile','Mobile (10 digits)','tel'])+inp(['username','Username'])+inp(['password','Password (8 or more)','password'])+'<button class="y">Send request</button></form></details><a href="index.html">← Back</a>';
 else if(!me.approved)h='<p>Waiting for approval. Residents and admins approve from their society.</p>';
 else h=open?await view():'<div class="g">'+tiles(me.role).map(([l,f])=>btn(l,f)).join('')+'</div>';
 if(me){$('#top').textContent=me.name+' · '+({resident:'Resident · Flat '+me.flat,admin:'Society admin',security:'Watchman'}[me.role]||'');h+='<p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()})+'</p>'}
 $('#v').innerHTML=h}
-async function load(){const{data:{session}}=await db.auth.getSession();me=session?await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle()):null;if(session&&await q(db.rpc('is_super')))me={role:'superadmin',name:'Super admin',approved:true}}
+async function load(){const{data:{session}}=await db.auth.getSession();uid=session?.user.id;me=session?await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle()):null;if(session&&await q(db.rpc('is_super')))me={role:'superadmin',name:'Super admin',approved:true}}
 async function run(f){try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
-run(async()=>{say('');if(e.target.id==='login'){const u=v.username.trim().toLowerCase()+'@'+domain;const c=v.code.trim().toLowerCase();let r=await db.auth.signInWithPassword({email:(c?c+'.':'')+u,password:v.password});if(r.error)r=await db.auth.signInWithPassword({email:u,password:v.password});if(r.error){say('Wrong code, username or password');return}await load()}
+run(async()=>{say('');if(e.target.id==='reg'){
+if(!/^[0-9]{10}$/.test(v.mobile))return say('Enter a 10-digit mobile number');
+if(!/^[A-Za-z0-9._-]+$/.test(v.username))return say('Username: letters and numbers only, no spaces');
+if(v.password.length<8)return say('Password needs 8 or more characters');
+const c={email:v.code.trim().toLowerCase()+'.'+v.username.toLowerCase()+'@'+domain,password:v.password},role=v.role==='Watchman'?'security':'admin';
+let r=await db.auth.signUp(c);if(r.error)r=await db.auth.signInWithPassword(c);if(r.error)return say(r.error.message);
+const{error}=await db.from('profiles').insert({id:r.data.user.id,join_code:v.code,name:v.name,mobile:v.mobile,role,flat:role==='security'?'GATE':'OFFICE'});
+await db.auth.signOut();await load();say(error?(error.code==='23505'?'This username is already registered. Log in instead.':error.message):'Request sent. Wait for approval.')}
+else if(e.target.id==='login'){const u=v.username.trim().toLowerCase()+'@'+domain;const c=v.code.trim().toLowerCase();let r=await db.auth.signInWithPassword({email:(c?c+'.':'')+u,password:v.password});if(r.error)r=await db.auth.signInWithPassword({email:u,password:v.password});if(r.error){say('Wrong code, username or password');return}await load()}
+else if(e.target.id==='join'){const role=v.role==='Watchman'?'security':'admin';await q(db.from('profiles').insert({id:uid,join_code:v.code,name:v.name,mobile:v.mobile,role,flat:role==='security'?'GATE':'OFFICE'}));await load();say('Request sent')}
 else{if(v.flat)v.flat=v.flat.trim().toUpperCase();if(M[open].f.includes(flat)&&me.role==='resident')v.flat=me.flat;await q(db.from(M[open].t).insert(v));say('Saved')}})});
 (async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);domain=s.match(/const DOMAIN='([^']+)'/)[1];db=supabase.createClient(m[1],m[2]);await load();await draw()})().catch(()=>say('Could not start. Check system.sql was run.'));
 </script></body></html>

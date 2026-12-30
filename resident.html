@@ -45,7 +45,7 @@ async Profile(){const hs=await get('homes');return list('My flats',hs,x=>card('F
 async function draw(){const t=++turn;acts=[];let h;$('#nav').innerHTML='';
 const{data:{session}}=await db.auth.getSession();uid=session?.user.id;
 me=uid?await q(db.from('profiles').select().eq('id',uid).maybeSingle()):null;
-if(!uid)h='<h3>Log in</h3>'+form('login',user,'Log in')+'<h3>New resident</h3>'+form('signup',user,'Create account');
+if(!uid)h='<h3>New resident</h3>'+form('signup',user,'Create account')+'<p>Already registered? <a href="app.html">Log in</a></p>';
 else if(!me)h='<h3>Add your home</h3>'+form('home',inp('name','Your name')+inp('mobile','Mobile number (10 digits)','required pattern="[0-9]{10}" inputmode="numeric" maxlength="10"')+sel('wing','Building',['A','B','C','D','No wing'])+inp('number','Flat number, e.g. 001')+sel('residency','You are',['Flat owner','Renting with family','Renting with flatmates'])+sel('occupancy','Occupancy',['Currently residing','Flat is let out','Flat is empty']),'Add flat')+out();
 else if(me.role!=='resident')h=card('This is the resident page','You are logged in as '+me.role,'<a class="b g" href="index.html">Open main app</a>'+out());
 else if(!me.approved)h=card('Approval pending','Flat '+me.flat,'<p>✅ Request sent to your society admin</p><p>⏳ Waiting for verification</p>','w')+btn('Check again',()=>{})+out();
