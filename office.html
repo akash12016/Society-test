@@ -18,7 +18,7 @@ header button{color:#17233b}
 header button.on{background:#146c5a;color:#fff;border-radius:6px}
 nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
 </style>
-</head><body><main><h1>Society office</h1><a href="app.html" style="display:inline-block;margin:10px 12px 0;padding:8px 14px;border-radius:6px;background:#146c5a;color:#fff;text-decoration:none;font-weight:600">🏠 Home</a><a class="b" id="back" href="index.html">← Back</a><p id="msg" role="status"></p><div id="nav"></div><div id="v">Loading…</div></main>
+</head><body><main><h1>Society office</h1><a href="app.html" style="display:inline-block;margin:10px 12px 0;padding:8px 14px;border-radius:6px;background:#146c5a;color:#fff;text-decoration:none;font-weight:600">🏠 Home</a><a class="b" id="back" href="app.html">← Back</a><p id="msg" role="status"></p><div id="nav"></div><div id="v">Loading…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -60,5 +60,5 @@ else if(id==='emergency')await q(db.from('notices').insert({text:'EMERGENCY: '+v
 else await q(db.from(id).insert(me.role==='admin'?v:{...v,flat:me.flat}));say('Saved')})});
 (async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);
 const{data:{session}}=await db.auth.getSession();if(session)me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());
-if(me?.approved&&['admin','resident'].includes(me.role)){$('#back').href=me.role+'.html';await draw()}else $('#v').innerHTML='<p>Log in as society admin or resident first.</p>'})().catch(()=>say('Could not start. Check office.sql was run.'));
+if(me?.approved&&['admin','resident'].includes(me.role)){$('#back').href='app.html';await draw()}else $('#v').innerHTML='<p>Log in as society admin or resident first.</p>'})().catch(()=>say('Could not start. Check office.sql was run.'));
 </script></body></html>

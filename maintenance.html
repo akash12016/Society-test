@@ -19,7 +19,7 @@ header button{color:#17233b}
 header button.on{background:#146c5a;color:#fff;border-radius:6px}
 nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
 </style>
-</head><body><main><h1>Maintenance</h1><a href="app.html" style="display:inline-block;margin:10px 12px 0;padding:8px 14px;border-radius:6px;background:#146c5a;color:#fff;text-decoration:none;font-weight:600">🏠 Home</a><p class="no"><a class="b" id="back" href="index.html">← Back</a></p><p id="msg" role="status"></p><div id="nav" class="no"></div><div id="v">Loading…</div></main>
+</head><body><main><h1>Maintenance</h1><a href="app.html" style="display:inline-block;margin:10px 12px 0;padding:8px 14px;border-radius:6px;background:#146c5a;color:#fff;text-decoration:none;font-weight:600">🏠 Home</a><p class="no"><a class="b" id="back" href="app.html">← Back</a></p><p id="msg" role="status"></p><div id="nav" class="no"></div><div id="v">Loading…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -63,5 +63,5 @@ else{const bad=[],rows=[];for(const line of v.rows.split('\n').filter(x=>x.trim(
 if(rows.length)await q(db.from('flats').upsert(rows,{onConflict:'society_id,flat'}));say(rows.length+' flats saved'+(bad.length?'. Check these lines: '+bad.join(' | '):''))}})});
 (async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);
 const{data:{session}}=await db.auth.getSession();if(session){me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());soc=(await q(db.from('societies').select()))[0]}
-if(me?.approved&&soc&&['admin','resident'].includes(me.role)){$('#back').href=me.role+'.html';await draw()}else $('#v').innerHTML='<p>Log in as society admin or resident, then open this page again.</p><a class="b" href="admin.html">Admin login</a><a class="b" href="resident.html">Resident login</a>'})().catch(()=>say('Could not start. Check maintenance.sql was run.'));
+if(me?.approved&&soc&&['admin','resident'].includes(me.role)){$('#back').href='app.html';await draw()}else $('#v').innerHTML='<p>Log in as society admin or resident, then open this page again.</p><a class="b" href="admin.html">Admin login</a><a class="b" href="resident.html">Resident login</a>'})().catch(()=>say('Could not start. Check maintenance.sql was run.'));
 </script></body></html>
