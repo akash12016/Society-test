@@ -23,7 +23,7 @@ nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let db,domain,uid,me,open=null,acts=[];
+let db,domain,uid,me,open=null,acts=[],fp=null;
 const say=t=>$('#msg').textContent=t;
 async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
 const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)-1}">${l}</button>`;
@@ -63,7 +63,8 @@ c=[['Inside now',n(v,x=>x.status==='Inside')],['Waiting approval',n(v,x=>x.statu
 return '<div class="g" style="margin-bottom:14px">'+c.map(([l,x])=>`<div class="c" style="margin:0">${l}<b style="font-size:1.5rem">${x}</b></div>`).join('')+'</div>'}
 async function draw(){acts=[];let h;
 if(!me&&uid)h='<p><b>Password is correct, but this account has not joined a society.</b></p><form id="join" class="c">'+inp(['code','Society code'])+inp(['name','Your name'])+inp(['mobile','Mobile (10 digits)','tel'])+inp(['role','Role',['Watchman','Society admin']])+'<button class="y">Send request</button></form><p>Residents: <a href="resident.html">add your home here</a>.</p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()});
-else if(!me)h='<form id="login" class="c">'+'<input name="code" placeholder="Society code (super admin: leave empty)" aria-label="Society code">'+inp(['username','Username or email'])+inp(['password','Password','password'])+'<button class="y">Log in</button></form><details class="c" open><summary><b style="display:inline">New society admin or watchman</b></summary><form id="reg">'+inp(['code','Society code'])+inp(['name','Your name'])+inp(['role','Role',['Watchman','Society admin']])+inp(['mobile','Mobile (10 digits)','tel'])+inp(['username','Username'])+inp(['password','Password (8 or more)','password'])+'<button class="y">Send request</button></form></details><p><a href="resident.html">New resident? Register</a></p>';
+else if(!me&&fp)h=(fp.email?'<form id="fp2" class="c">'+inp(['otp','OTP from your email'])+inp(['password','New password (8 or more)','password'])+'<button class="y">Save new password</button></form>':'<form id="fp1" class="c">'+inp(['email','Your registered email','email'])+'<button class="y">Send OTP</button></form>')+btn('Back to log in',()=>{fp=null;say('')});
+else if(!me)h='<form id="login" class="c">'+'<input name="code" placeholder="Society code (super admin: leave empty)" aria-label="Society code">'+inp(['username','Username or email'])+inp(['password','Password','password'])+'<button class="y">Log in</button> '+btn('Forgot password?',()=>{fp={};say('')})+'</form><details class="c" open><summary><b style="display:inline">New society admin or watchman</b></summary><form id="reg">'+inp(['code','Society code'])+inp(['name','Your name'])+inp(['role','Role',['Watchman','Society admin']])+inp(['mobile','Mobile (10 digits)','tel'])+inp(['username','Username'])+inp(['password','Password (8 or more)','password'])+'<button class="y">Send request</button></form></details><p><a href="resident.html">New resident? Register</a></p>';
 else if(!me.approved)h='<p>Waiting for approval. Residents and admins approve from their society.</p>';
 else h=open?await view():await stats()+'<div class="g">'+tiles(me.role).map(([l,f])=>btn(l,f)).join('')+'</div>';
 if(me){$('#top').textContent=me.name+' · '+({resident:'Resident · Flat '+me.flat,admin:'Society admin',security:'Watchman'}[me.role]||'');h+='<p>'+btn('Sign out',async()=>{await db.auth.signOut();location.reload()})+'</p>'}
@@ -72,7 +73,10 @@ async function load(){const{data:{session}}=await db.auth.getSession();uid=sessi
 async function run(f){try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
-run(async()=>{say('');if(e.target.id==='reg'){
+run(async()=>{say('');
+if(e.target.id==='fp1'){const email=v.email.trim().toLowerCase(),{error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false}});if(error)return say(error.message);fp={email};return say('OTP sent. Use only the newest email.')}
+if(e.target.id==='fp2'){if(v.password.length<8)return say('Password needs 8 or more characters');if(!fp.ok){const{error}=await db.auth.verifyOtp({email:fp.email,token:v.otp.trim(),type:'email'});if(error)return say(error.message);fp.ok=true}const{error}=await db.auth.updateUser({password:v.password});if(error)return say(error.message);fp=null;await load();return say('Password changed. You are logged in.')}
+if(e.target.id==='reg'){
 if(!/^[0-9]{10}$/.test(v.mobile))return say('Enter a 10-digit mobile number');
 if(!/^[A-Za-z0-9._-]+$/.test(v.username))return say('Username: letters and numbers only, no spaces');
 if(v.password.length<8)return say('Password needs 8 or more characters');
