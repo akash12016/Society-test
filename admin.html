@@ -27,7 +27,7 @@ nav button.on,nav .on{color:#146c5a;border-top-color:#f5b800}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let db,url,key,domain,code,me,tab='Dashboard',acts=[],find={},turn=0,shown=[];
+let db,url,key,domain,code,me,tab=decodeURIComponent(location.hash.slice(1))||'Dashboard',acts=[],find={},turn=0,shown=[];
 const say=t=>$('#msg').textContent=t;
 async function q(p){const{data,error}=await p;if(error){say(error.message);throw error}return data}
 const get=t=>q(db.from(t).select().limit(1000));
@@ -62,7 +62,7 @@ async Notices(){return form('notices',inp('text','Notice'),'Post')+table(['text'
 async 'Staff & parking'(){const[s,p]=await Promise.all(['staff','parking'].map(get));return form('staff',inp('name','Staff name')+inp('job','Job'),'Add staff')+table(['name','job','present_on'],s,r=>del('staff',r.id))+form('parking',inp('slot','Slot')+inp('flat','Flat')+inp('vehicle','Vehicle number'),'Assign parking')+table(['slot','flat','vehicle'],p,r=>del('parking',r.id))},
 async Bookings(){return table(['date','place','flat'],await get('bookings'),r=>del('bookings',r.id,'Cancel'))},
 async Contacts(){return form('contacts',sel('kind',['Resident','Guard','Emergency'])+inp('flat','Flat','')+inp('name','Name')+inp('phone','Phone'),'Add contact')+table(['kind','flat','name','phone'],await get('contacts'),r=>del('contacts',r.id))}};
-async function draw(){const t=++turn;acts=[];$('#nav').innerHTML=btn('Office',()=>{location.href='office.html'})+Object.keys(views).map(n=>n==='Billing'?btn('Maintenance',()=>{location.href='maintenance.html'}):btn(n,()=>{tab=n;find={};say('')},n===tab?'y':'')).join('');const h=await views[tab]();if(t===turn)$('#v').innerHTML=h}
+async function draw(){const t=++turn;acts=[];$('#nav').innerHTML='<b style="padding:12px">'+tab+'</b>';const h=await views[tab]();if(t===turn)$('#v').innerHTML=h}
 async function run(f){try{await f();if(me)await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));

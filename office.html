@@ -51,7 +51,7 @@ async Complaints(){const[c,s]=await Promise.all(['complaints','staff'].map(get))
 async Expenses(){const a=(await get('expenses')).sort((x,y)=>y.date.localeCompare(x.date));return form('expenses',inp('date','Date','date')+inp('item','Spent on')+inp('amount','Amount ₹','number'),'Add expense')+`<p><b>Total ${rs(sum(a))}</b></p>`+list(a,x=>card(x.item,x.date+' · '+rs(+x.amount),del('expenses',x.id)))},
 async Emergency(){return '<p>Shows in residents’ notices. It does not ring their phones.</p>'+form('emergency',inp('text','Emergency message'),'Send to all residents')},
 ...shared};
-async function draw(){acts=[];const views=me.role==='admin'?admin:shared;tab=tab in views?tab:Object.keys(views)[0];$('#nav').innerHTML=Object.keys(views).map(n=>btn(n,()=>{tab=n;editing=null;say('')},n===tab?'y':'')).join('');$('#v').innerHTML=await views[tab]()}
+async function draw(){acts=[];tab=tab||decodeURIComponent(location.hash.slice(1));const views=me.role==='admin'?admin:shared;tab=tab in views?tab:Object.keys(views)[0];$('#nav').innerHTML='<b style="padding:12px">'+tab+'</b>';$('#v').innerHTML=await views[tab]()}
 async function run(f){try{await f();await draw()}catch(e){if(!$('#msg').textContent)say('Something went wrong. Try again.')}}
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));if(v.flat)v.flat=v.flat.trim().toUpperCase();
