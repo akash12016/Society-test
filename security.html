@@ -38,7 +38,7 @@ const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)
 const card=(t,s,b='')=>`<div class="c"><b>${esc(t)}</b><small>${esc(s)}</small>${b}</div>`;
 const list=(a,f)=>a.length?a.map(f).join(''):'<p>Nothing here</p>';
 const inp=(n,p,req='required',t='text')=>`<input name="${n}" type="${t}" placeholder="${p}" ${req}>`;
-const wings=async()=>{const{data}=await db.from('flats').select('flat');const w=[...new Set((data||[]).map(x=>String(x.flat).toUpperCase()).filter(f=>f.includes('-')).map(f=>f.split('-')[0].replace(/[^A-Z0-9 ]/g,'')))].sort();return[...(w.length?w:['A','B','C','D']),'No wing']};
+const wings=async()=>{const r=await db.from('society_wings').select('name').order('name');if(r.data?.length)return[...r.data.map(x=>String(x.name).replace(/[^A-Z0-9]/g,'')),'No wing'];const{data}=await db.from('flats').select('flat');const w=[...new Set((data||[]).map(x=>String(x.flat).toUpperCase()).filter(f=>f.includes('-')).map(f=>f.split('-')[0].replace(/[^A-Z0-9 ]/g,'')))].sort();return[...(w.length?w:['A','B','C','D']),'No wing']};
 const sel=(n,a)=>`<select name="${n}">${a.map(x=>`<option>${x}</option>`).join('')}</select>`;
 const form=(id,body,l)=>`<form id="${id}" class="c">${body}<button class="g">${l}</button></form>`;
 const ins=(t,v)=>q(db.from(t).insert(v)),upd=(t,id,v)=>q(db.from(t).update(v).eq('id',id));
