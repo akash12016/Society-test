@@ -46,4 +46,27 @@ else{const flats=[...new Set(v.flats.toUpperCase().split(',').map(x=>x.trim()).f
 (async()=>{const s=await(await fetch('index.html',{cache:'no-store'})).text(),m=s.match(/createClient\('([^']+)','([^']+)'/);db=supabase.createClient(m[1],m[2]);
 const{data:{session}}=await db.auth.getSession();if(session)me=await q(db.from('profiles').select().eq('id',session.user.id).maybeSingle());
 if(me?.approved&&me.society_id)await run(()=>{});else $('#v').innerHTML='<p>Log in first, then open this page again.</p><a class="b" href="app.html">Log in</a>'})().catch(()=>say('Could not start. Check help.sql was run.'));
-</script></body></html>
+</script><script>
+/* section bar */
+(()=>{const page=location.pathname.split('/').pop().replace('.html','')||'app',$$=s=>document.querySelector(s);
+const st=document.createElement('style');st.textContent='#sgt{position:sticky;top:0;z-index:30;padding:14px 16px 20px;font:800 1.4rem Mukta,system-ui,sans-serif;color:#17233b;background:repeating-linear-gradient(115deg,#f5b800 0 22px,#17233b 22px 44px) bottom/100% 8px no-repeat,#eef1f4}#sgb{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:10px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #d5dbe4}#sgb button{flex:1;margin:0;padding:12px;font:600 1rem Mukta,system-ui,sans-serif;border-radius:8px;border:1px solid #146c5a;background:#fff;color:#146c5a}#sgb button+button{background:#146c5a;color:#fff}';
+const top=document.createElement('div'),bar=document.createElement('div');top.id='sgt';bar.id='sgb';
+const mk=(l,f)=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.onclick=e=>{e.stopPropagation();f()};bar.appendChild(b)};
+const inner=()=>[...document.querySelectorAll('#v button,#app button,main button')].find(b=>b.textContent.trim()==='← Home');
+mk('← Back',()=>{const b=inner();if(b)b.click();else if(history.length>1&&document.referrer)history.back();else location.href='app.html'});
+mk('🏠 Home',()=>{location.href='app.html'});
+document.head.appendChild(st);document.body.prepend(top);document.body.appendChild(bar);
+const show=(el,on)=>{const d=on?'':'none';if(el&&el.style.display!==d)el.style.display=d};
+function sync(){let name,on=true;const nav=$$('#nav'),tabs=page==='maintenance'&&nav&&nav.querySelectorAll('button').length>1;
+if(page==='app'){const b=inner();on=!!b;name=b?.parentElement.querySelector('h3')?.textContent||'';show($$('#top'),!on);show(b,false)}
+else{const label=nav?.querySelector('b')?.textContent.split(' · ').pop(),act=tabs&&nav.querySelector('button.y')?.textContent;
+name=label||act||{resident:'New resident',security:'Gate desk',admin:'Society admin',office:'Office',maintenance:'Maintenance',help:'Daily help',family:'Family',superadmin:'Super admin'}[page]||'';
+name={Home:'SOS',Code:'Pass code'}[name]||name;
+document.querySelectorAll('h1').forEach(h=>show(h,false));
+document.querySelectorAll('a[href="app.html"]').forEach(a=>{if(/Home|Back/.test(a.textContent))show(a,false)});
+if(tabs){if(nav.style.bottom!=='66px'){nav.style.position='fixed';nav.style.bottom='66px';nav.style.left=nav.style.right='0'}}else{show(nav,false);document.querySelectorAll('header').forEach(h=>show(h,false))}}
+if(top.textContent!==name)top.textContent=name;show(top,on);show(bar,on);
+const pad=on?(tabs?'150px':'80px'):'';if(document.body.style.paddingBottom!==pad)document.body.style.paddingBottom=pad}
+new MutationObserver(sync).observe(document.body,{childList:true,subtree:true,characterData:true});sync()})();
+</script>
+</body></html>
