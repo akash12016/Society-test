@@ -82,7 +82,7 @@ name=label||act||{resident:'New resident',security:'Gate desk',admin:'Society ad
 name={Home:'SOS',Code:'Pass code'}[name]||name;
 document.querySelectorAll('h1').forEach(h=>show(h,false));
 document.querySelectorAll('a[href="app.html"]').forEach(a=>{if(/Home|Back/.test(a.textContent))show(a,false)});
-if(tabs){if(nav.style.bottom!=='66px'){nav.style.position='fixed';nav.style.bottom='66px';nav.style.left=nav.style.right='0'}}else{show(nav,false);document.querySelectorAll('header').forEach(h=>show(h,false))}}
+if(tabs){show(nav,true);document.querySelectorAll('header').forEach(h=>{if(h.contains(nav))show(h,true)});if(nav.style.bottom!=='66px'){nav.style.position='fixed';nav.style.bottom='66px';nav.style.left=nav.style.right='0'}}else{show(nav,false);document.querySelectorAll('header').forEach(h=>show(h,false))}}
 if(top.textContent!==name)top.textContent=name;show(top,on);show(bar,on);
 const pad=on?(tabs?'150px':'80px'):'';if(document.body.style.paddingBottom!==pad)document.body.style.paddingBottom=pad}
 new MutationObserver(sync).observe(document.body,{childList:true,subtree:true,characterData:true});sync()})();
