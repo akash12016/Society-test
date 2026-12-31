@@ -38,6 +38,7 @@ const btn=(l,f,c='')=>`<button type="button" class="${c}" data-a="${acts.push(f)
 const card=(t,s,b='')=>`<div class="c"><b>${esc(t)}</b><small>${esc(s)}</small>${b}</div>`;
 const list=(a,f)=>a.length?a.map(f).join(''):'<p>Nothing here</p>';
 const inp=(n,p,req='required',t='text')=>`<input name="${n}" type="${t}" placeholder="${p}" ${req}>`;
+const wings=async()=>{const{data}=await db.from('flats').select('flat');const w=[...new Set((data||[]).map(x=>String(x.flat).toUpperCase()).filter(f=>f.includes('-')).map(f=>f.split('-')[0].replace(/[^A-Z0-9 ]/g,'')))].sort();return[...(w.length?w:['A','B','C','D']),'No wing']};
 const sel=(n,a)=>`<select name="${n}">${a.map(x=>`<option>${x}</option>`).join('')}</select>`;
 const form=(id,body,l)=>`<form id="${id}" class="c">${body}<button class="g">${l}</button></form>`;
 const ins=(t,v)=>q(db.from(t).insert(v)),upd=(t,id,v)=>q(db.from(t).update(v).eq('id',id));
@@ -53,12 +54,12 @@ if(o&&Date.now()-new Date(o.in_at)<120000)return say(p.name+' is already IN. For
 say((o?'OUT: ':'IN: ')+p.name+' ('+p.role+'), flats '+p.flats.join(', '))}}}
 else say('Enter a 6 digit pass code or 4 vehicle digits')}
 else if(code.length<6)code+=k},k==='OK'?'g':'')).join('')}</div>`},
-async 'New entry'(){return form('new',sel('type',TYPES)+inp('name','Visitor name')+inp('flat','Flat, e.g. A-101')+inp('mobile','Mobile (10 digits)','pattern="[0-9]{10}"','tel')+inp('company','Company (optional)','')+inp('vehicle','Vehicle last 4 digits','pattern="[0-9]{4}"'),'Ask resident')},
+async 'New entry'(){const w=await wings();return form('new',sel('type',TYPES)+inp('name','Visitor name')+'<label>Wing'+sel('wing',w)+'</label>'+inp('number','Flat number, e.g. 101')+inp('mobile','Mobile (10 digits)','pattern="[0-9]{10}"','tel')+inp('company','Company (optional)','')+inp('vehicle','Vehicle last 4 digits','pattern="[0-9]{4}"'),'Ask resident')},
 async Visitors(){const[a,s]=await Promise.all([get('visitors'),get('sos')]);const inside=a.filter(v=>v.status==='Inside'),wait=a.filter(v=>['Waiting','Approved','Denied'].includes(v.status));
 return s.map(x=>card('SOS: flat '+x.flat,when(x.created_at),btn('Attended',()=>q(db.from('sos').delete().eq('id',x.id)),'r'))).join('')+`<h3>Inside (${inside.length})</h3>`+list(inside,v=>card(v.name,info(v)+(v.in_at?' · '+ago(v.in_at):''),tel(v.mobile)+btn('OUT',()=>upd('visitors',v.id,{status:'Left'}),'r')))
 +`<h3>Waiting (${wait.length})</h3>`+list(wait,v=>card(v.name,info(v)+' · '+v.status,v.status==='Approved'?btn('IN',()=>upd('visitors',v.id,{status:'Inside',gate}),'g'):tel(v.mobile)))},
 async Regulars(){const a=await get('frequent');return list(a,f=>card(f.name,f.type+(f.inside?' · inside '+ago(f.changed_at):''),tel(f.mobile)+btn(f.inside?'OUT':'IN',()=>upd('frequent',f.id,{inside:!f.inside,changed_at:new Date().toISOString()}),f.inside?'r':'g')))+form('frequent',inp('name','Name')+sel('type',['Maid','Cook','Driver','Laundry','Milk','Newspaper','Gas','Other'])+inp('mobile','Mobile','','tel'),'Add regular')},
-async Parcels(){const a=await get('parcels');return form('parcels',inp('flat','Flat')+inp('company','Courier / company'),'Keep parcel')+list(a,p=>card('Flat '+p.flat,p.company+' · '+p.status+' · '+when(p.created_at),p.status==='At gate'?btn('Collected',()=>upd('parcels',p.id,{status:'Collected'}),'g'):''))},
+async Parcels(){const a=await get('parcels'),w=await wings();return form('parcels','<label>Wing'+sel('wing',w)+'</label>'+inp('number','Flat number, e.g. 101')+inp('company','Courier / company'),'Keep parcel')+list(a,p=>card('Flat '+p.flat,p.company+' · '+p.status+' · '+when(p.created_at),p.status==='At gate'?btn('Collected',()=>upd('parcels',p.id,{status:'Collected'}),'g'):''))},
 async History(){const a=(await get('visitors')).filter(v=>['Inside','Left'].includes(v.status)&&(v.flat+' '+v.name).toLowerCase().includes(find));return form('find',inp('find','Flat or name',''),'Search')+list(a,v=>card(v.name,info(v)+' · In '+when(v.in_at)+' · Out '+when(v.out_at)))},
 async Contacts(){const a=await get('contacts');return ['Resident','Guard','Emergency'].map(k=>`<h3>${k}</h3>`+list(a.filter(c=>c.kind===k),c=>card((c.flat?c.flat+' · ':'')+c.name,c.phone,tel(c.phone)))).join('')+(me.role==='admin'?form('contacts',sel('kind',['Resident','Guard','Emergency'])+inp('flat','Flat (residents)','')+inp('name','Name')+inp('phone','Phone','required','tel'),'Add contact'):'')},
 async More(){const[i,n]=await Promise.all([get('incidents'),get('notices')]);return '<h3>Report incident</h3>'+form('incidents',inp('text','What happened?'),'Report')+list(i,x=>card(x.text,when(x.created_at)))+'<h3>Notices</h3>'+list(n,x=>card(x.text,when(x.created_at)))+btn('Sign out',async()=>{await db.from('attendance').insert({action:'Out'});await db.auth.signOut();location.reload()})}};
@@ -68,6 +69,7 @@ async function run(f){try{await f();if(me?.approved)await draw()}catch(e){if(!$(
 document.addEventListener('click',e=>{const a=e.target.dataset.a;if(a!==undefined)run(acts[a])});
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,v=Object.fromEntries(new FormData(e.target));
 if(id==='login'){db.auth.signInWithPassword({email:v.code.trim().toLowerCase()+'.'+v.username.trim().toLowerCase()+'@'+domain,password:v.password}).then(r=>r.error?db.auth.signInWithPassword({email:v.username.trim().toLowerCase()+'@'+domain,password:v.password}):r).then(async({error})=>{if(error)return say('Wrong username or password');await db.from('attendance').insert({action:'In'});location.reload()});return}
+if(v.wing){const n=String(v.number).trim().toUpperCase();v.flat=v.wing==='No wing'?n:v.wing+'-'+n;delete v.wing;delete v.number}
 if(v.flat)v.flat=v.flat.trim().toUpperCase();
 run(async()=>{if(id==='find'){find=v.find.toLowerCase();return}if(id==='new'){if((await db.from('blacklist').select().eq('mobile',v.mobile)).data?.length){say('STOP: this mobile is on the restricted list');return}await ins('visitors',{...v,status:'Waiting',gate});tab='Visitors'}else await ins(id,v);say('Saved')})});
 setInterval(()=>{if(me&&tab==='Visitors'&&!document.hidden)run(()=>{})},20000);
